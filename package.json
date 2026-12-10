@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "react-router build",
+    "deploy": "react-router build && wrangler deploy",
     "dev": "react-router dev",
     "typecheck": "wrangler types && react-router typegen && tsc -b",
     "test": "vitest run",
@@ -11,9 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:seed:local": "wrangler d1 execute DB --local --file=./db/seed.sql",
-    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging",
-    "db:seed:staging": "wrangler d1 execute DB --remote --env staging --file=./db/seed.sql",
-    "deploy:staging": "CLOUDFLARE_ENV=staging react-router build && wrangler deploy",
+    "db:migrate:prod": "wrangler d1 migrations apply DB --remote",
+    "db:seed:prod": "wrangler d1 execute DB --remote --file=./db/seed.sql",
     "preview": "npm run build && vite preview",
     "cf-typegen": "wrangler types",
     "postinstall": "wrangler types"

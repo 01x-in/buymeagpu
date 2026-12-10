@@ -236,21 +236,23 @@ Decision needed (section 12). The proposed default: the goal follows `current_pr
 
 ## 10. Environments and delivery
 
+Two environments only (decided 2026-12-11): there is no staging. Changes go from local straight to production.
+
 | Environment | Domain | Stripe | D1 |
 |---|---|---|---|
-| Local | `localhost` via `wrangler dev` | test mode | local D1 |
-| Staging | `staging.buymeagpu.com` | test mode | `buymeagpu-staging` |
+| Local | `localhost` via `npm run dev` | test mode | local D1 |
 | Production | `buymeagpu.com` | live mode | `buymeagpu-prod` |
 
 - DNS for buymeagpu.com on Cloudflare; the Worker bound to the apex and `www` (redirect `www` to the apex).
-- GitHub Actions: typecheck, lint, Vitest, Drizzle migration check, Playwright against staging, then `wrangler deploy`.
-- Migrations: Drizzle Kit generates SQL; `wrangler d1 migrations apply` runs it per environment before deploy.
+- GitHub Actions: typecheck, lint, Vitest, Drizzle migration check, Playwright against a local build, then `wrangler deploy` to production.
+- Migrations: Drizzle Kit generates SQL; `wrangler d1 migrations apply --remote` runs it on production before the deploy. Migrations must be backward compatible with the code still running, since there is no staging to catch a bad one.
+- Without staging, the safety net is: CI must pass, Playwright runs every key flow against a local build, and Workers versions let us roll back (`wrangler rollback`).
 - Branches: work on `milestone/<slug>` or `task/<slug>`; never commit to `main` directly.
 
 ## 11. Testing
 
 - Unit and route tests in the Workers runtime with `@cloudflare/vitest-pool-workers` and a test D1.
-- Stripe: unit tests use recorded fixtures for webhook payloads; the Stripe CLI forwards real test-mode events to local and staging.
+- Stripe: unit tests use recorded fixtures for webhook payloads; the Stripe CLI forwards real test-mode events to local. Production only ever uses live mode.
 - Playwright end-to-end: claim a handle, connect a test Stripe account, chip in with a test card, see the progress bar move.
 - Tests are written before the code they cover.
 
@@ -266,7 +268,7 @@ Decision needed (section 12). The proposed default: the goal follows `current_pr
 
 ## 13. Milestones
 
-1. **Skeleton**: React Router app on Workers, D1 + Drizzle, landing page ported, deploy to staging.
+1. **Skeleton**: React Router app on Workers, D1 + Drizzle, landing page ported, deploy to production.
 2. **Accounts**: GitHub sign-in, handle claiming, dashboard, catalog seed.
 3. **Payments**: Stripe Connect onboarding, Checkout, webhooks, progress on the goal page.
 4. **Sharing**: badge, share images, README snippets.

@@ -32,13 +32,14 @@ The app runs at http://localhost:5173. `GET /healthz` answers `{"ok":true,"gpus"
 - `prototype/`: the static landing page the app was ported from, kept for reference
 - `docs/architecture.md`: the plan
 
-## First staging deploy (needs your Cloudflare account)
+## Deploying (production only, no staging)
 
-1. Add buymeagpu.com to Cloudflare (DNS on Cloudflare) if it is not there yet.
-2. `npx wrangler login`
-3. `npx wrangler d1 create buymeagpu-staging` and paste the `database_id` into `env.staging` in `wrangler.jsonc`.
-4. `npm run db:migrate:staging` then `npm run db:seed:staging`
-5. `npm run deploy:staging`: builds with `CLOUDFLARE_ENV=staging` and deploys `buymeagpu-staging` on staging.buymeagpu.com.
-6. Check https://staging.buymeagpu.com/healthz
+First time:
 
-Production follows the same steps with `buymeagpu-prod` and the top-level config, at milestone 6.
+1. `npx wrangler login`
+2. `npx wrangler d1 create buymeagpu-prod` and paste the `database_id` into `wrangler.jsonc`.
+3. `npm run db:migrate:prod` then `npm run db:seed:prod`
+4. `npm run deploy`: builds and deploys the `buymeagpu` Worker on buymeagpu.com.
+5. Check https://buymeagpu.com/healthz
+
+After that, every release: CI green, `npm run db:migrate:prod` if there is a new migration, then `npm run deploy`. If a release breaks something, `npx wrangler rollback` returns to the previous version.
