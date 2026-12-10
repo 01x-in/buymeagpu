@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sage" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buy Me a GPU: GPU funding for engineers</title>
+<meta name="description" content="Set a graphics card as your goal and let the people who use your code chip in. Payouts go straight to your Stripe account.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Buy Me a GPU: GPU funding for engineers">
+<meta property="og:description" content="Pick a graphics card, share your goal link, and buy the card once your users have funded it.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://buymeagpu.com/">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #ffffff; --p-surface: #f1f1f1; --p-ink: #0b0b0b; --p-muted: #6c6c6c;
+  --p-accent: #5e9400; --p-accent-ink: #0b0b0b; --p-action: #5e9400; --p-action-ink: #0b0b0b;
+  --p-inv-bg: #0b0b0b; --p-inv-surface: #181818; --p-inv-ink: #ffffff; --p-inv-muted: #979797;
+  --p-inv-accent: #5e9400; --p-inv-accent-ink: #0b0b0b; --p-inv-action: #5e9400; --p-inv-action-ink: #0b0b0b;
+  --font-display: "Geist", system-ui, sans-serif;
+  --font-text: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.045em;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/window/fragment.css">
+<link rel="stylesheet" href="assets/ui/notify/fragment.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/letters-assemble/moment.js">
+<style>
+  /* hero collage: pieces sized in % of the collage, text in container units */
+  .ly-collage { container-type: inline-size; }
+  .ly-collage .ly-piece { background: #fff; color: #0b0b0b; border-radius: 2.2cqw; padding: 3.4cqw; display: grid; align-content: start; gap: 1.8cqw;
+    font: 400 max(13px, 2.1cqw)/1.35 var(--font-text); box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 22px 48px -22px rgb(0 0 0 / .35); border: 1px solid #e6e6e6; }
+  .pc-k { color: #5f5f5f; font-size: max(13px, 1.8cqw); }
+  .pc-big { font: 500 max(15px, 3.6cqw)/1.1 var(--font-display); letter-spacing: -0.02em; }
+  .pc-num { font-family: var(--font-mono); }
+  .pc-bar { height: 1.6cqw; min-height: 6px; border-radius: 99px; background: #e9eee0; overflow: hidden; }
+  .pc-bar i { display: block; height: 100%; width: var(--k); background: var(--p-action); border-radius: 99px; }
+  .pc-row { display: flex; justify-content: space-between; align-items: center; gap: 2cqw; }
+  .pc-line { border-top: 1px solid #ececec; padding-top: 1.6cqw; }
+  .pc-amts { display: flex; gap: 1.4cqw; flex-wrap: wrap; }
+  .pc-amts span { border: 1px solid #dcdcdc; border-radius: 99px; padding: .8cqw 2.2cqw; font-weight: 500; }
+  .pc-amts span.on { background: var(--p-action); border-color: var(--p-action); }
+  .pc-btn { background: var(--p-action); border-radius: 1.4cqw; padding: 1.6cqw; text-align: center; font-weight: 500; }
+  .pc-ok { color: #3d6200; font-weight: 500; }
+  .pc-code { font: 400 max(13px, 1.8cqw)/1.5 var(--font-mono); background: #0b0b0b; color: #e8e8e8; border-radius: 1.4cqw; padding: 2cqw; word-break: break-all; }
+  .pc-badge { display: inline-flex; gap: 1.4cqw; align-items: center; border: 1px solid #cfd8c0; border-radius: 99px; padding: 1cqw 2cqw; font: 500 max(13px, 1.8cqw)/1 var(--font-text); width: max-content; }
+  .pc-badge b { font-weight: 500; }
+  .pc-badge span { color: #3d6200; }
+  .pc-ic { display: inline-flex; align-items: center; gap: 1.4cqw; }
+  .pc-ic img { width: max(16px, 3.2cqw); height: auto; }
+  @media (max-width: 639px) { .ly-collage .pc-hide-sm { display: none; } }
+
+  /* app frame (sections-library.md app-frame) */
+  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+  @media (max-width: 1023px) {
+    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .app > .app__pane--list { max-height: 252px; }
+    .app > .app__pane--list::after { display: none; }
+    .app .ui-win__side { display: none; }
+    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+  }
+  @media (max-width: 639px) {
+    .app.ui { grid-template-rows: minmax(0, 1fr); }
+    .app > .app__pane--list { display: none; }
+    .app > .app__pane + .app__pane { border-top: 0; }
+  }
+
+  /* the goal page inside the window's open pane */
+  .gp { display: grid; gap: 16px; padding: 20px 28px 28px; font: 400 15px/1.45 var(--font-text); color: var(--u-ink); }
+  .gp__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--u-line); }
+  .gp__url { font: 400 14px/1 var(--font-mono); color: var(--u-muted); }
+  .gp__chip { font-size: 13px; border: 1px solid var(--u-line); border-radius: 99px; padding: 5px 12px; }
+  .gp__card { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: center; }
+  .gp__chipart { grid-row: span 2; width: 64px; height: 44px; border-radius: 8px; background: #0b0b0b; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; }
+  .gp__chipart i { border-radius: 50%; background: var(--p-action); }
+  .gp__name { font: 500 22px/1.15 var(--font-display); letter-spacing: -0.02em; }
+  .gp__spec { color: var(--u-muted); font-size: 14px; }
+  .gp__bar2 { height: 10px; border-radius: 99px; background: #e9eee0; overflow: hidden; }
+  .gp__bar2 i { display: block; height: 100%; width: 62%; background: var(--p-action); }
+  .gp__raised { display: flex; justify-content: space-between; font-size: 14px; }
+  .gp__raised b { font: 500 15px var(--font-mono); }
+  .gp__amts { display: flex; gap: 8px; }
+  .gp__amts span { flex: 1; text-align: center; border: 1px solid var(--u-line); border-radius: 10px; padding: 10px 0; font-weight: 500; }
+  .gp__amts span.on { background: var(--p-action); border-color: var(--p-action); }
+  .gp__covers { font-size: 14px; color: #3d6200; font-weight: 500; }
+  .gp__field { border: 1px solid var(--u-line); border-radius: 10px; padding: 11px 14px; color: var(--u-muted); font-size: 14px; }
+  .gp__go { background: var(--p-action); border-radius: 10px; padding: 13px; text-align: center; font-weight: 500; }
+  .gp__recent { display: grid; gap: 8px; font-size: 14px; }
+  .gp__recent div { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--u-line); }
+  .gp__recent span:last-child { color: var(--u-muted); }
+
+  /* steps: one panel height for the group */
+  #steps .panel { --p-h: 336px; }
+  .sp { display: grid; gap: 14px; padding: 20px; font: 400 15px/1.4 var(--font-text); }
+  .sp__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .sp__muted { color: var(--u-muted); font-size: 14px; }
+  .sp__btn { background: var(--p-action); border-radius: 10px; padding: 11px 16px; font-weight: 500; text-align: center; }
+  .sp__amts { display: flex; gap: 8px; }
+  .sp__amts span { flex: 1; text-align: center; border: 1px solid var(--u-line); border-radius: 10px; padding: 10px 0; font-weight: 500; }
+  .sp__amts span.on { background: var(--p-action); border-color: var(--p-action); }
+  .sp__ok { color: #3d6200; font-weight: 500; font-size: 14px; }
+  @media (max-width: 639px) { #steps .panel { --p-h: 300px; } #questions .sm-cut { display: none; } }
+  @media (min-width: 640px) and (max-width: 1279px) { #steps { --h: 2 } }
+  @media (min-width: 1280px) { #badge .frame--split { --ratio: 100%; } }
+  #statement .mo-la__sub { color: var(--ink); }
+  @media (min-width: 640px) and (max-width: 1023px) { .hero--triptych .hero__cta .btn { width: auto; } }
+
+  /* README frame in the badge section */
+  .rm { --u-bg: #fff; --u-ink: #0b0b0b; --u-muted: #5f5f5f; --u-line: #e3e3e3; --u-surface: #f5f5f5; background: #fff; color: #0b0b0b; display: grid; gap: 18px; padding: 24px 28px; font: 400 15px/1.5 var(--font-text); }
+  .rm__file { font: 400 13px/1 var(--font-mono); color: var(--u-muted); padding-bottom: 14px; border-bottom: 1px solid var(--u-line); }
+  .rm h4 { margin: 0; font: 600 26px/1.1 var(--font-text); }
+  .rm__badge { display: inline-flex; gap: 10px; align-items: center; border: 1px solid var(--u-line); border-radius: 99px; padding: 7px 14px; font: 500 14px/1 var(--font-text); width: max-content; }
+  .rm__badge b { font-weight: 500; }
+  .rm__badge span { color: #3d6200; }
+  .rm__code { font: 400 14px/1.6 var(--font-mono); background: var(--u-surface); border: 1px solid var(--u-line); border-radius: 10px; padding: 14px 16px; word-break: break-all; }
+  .rm__line { height: 10px; border-radius: 6px; background: var(--u-line); }
+</style>
+</head>
+<body>
+<!-- type: software (site-kind software)
+     deal: hero triptych, nav nav-centre, close close-type, footer footer-columns, rhythm space, buttons solid, mark dots, grounds none (lit ground sage behind UI)
+     palette: the client's own colours through start.mjs brand (white, ink #0b0b0b, green; text-safe action green #5e9400)
+     type: geist (Geist + Geist Mono)
+     moments: letters-assemble on #statement (iris-opens dealt first, re-dealt: it shifted layout in perf.mjs, CLS 0.305) -->
+
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>Buy Me a GPU</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#catalog">Catalog</a></div>
+      <div class="nav__item"><a class="nav__link" href="#steps">Steps</a></div>
+      <div class="nav__item"><a class="nav__link" href="#badge">Badge</a></div>
+      <div class="nav__item"><a class="nav__link" href="#questions">Questions</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="https://buymeagpu.com/start">Start my GPU goal</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--triptych" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="span-3">
+        <h1 id="hero-h">GPU funding for engineers</h1>
+        <p class="hero__lead">Set a graphics card as your goal and share the link. The people who use your code chip in, straight to your Stripe account. Free to start.</p>
+      </div>
+      <div class="ly-collage span-6 start-4" role="img" aria-label="A GPU goal page for a GeForce RTX 5090 at 62% funded, a supporter choosing $25, a payout to Stripe, the catalog's price check and the README badge">
+        <div class="ly-collage__set is-on">
+          <div class="ly-piece" style="left: 4%; top: 6%; width: 48%">
+            <span class="pc-k pc-num pc-hide-sm">buymeagpu.com/yourname</span>
+            <span class="pc-big">GeForce RTX 5090</span>
+            <span class="pc-k">32 GB · list price <span class="pc-num" data-assumed>$1,999</span></span>
+            <div class="pc-bar" style="--k: 62%"><i></i></div>
+            <div class="pc-row"><span><b class="pc-num">$1,240</b> raised</span><span class="pc-k pc-hide-sm">62%</span></div>
+          </div>
+          <div class="ly-piece pc-hide-sm" style="left: 6%; top: 60%; width: 40%">
+            <span class="pc-ic"><img data-icon="stripe" src="assets/icons/stripe.svg" alt="" width="40" height="17">Payout sent</span>
+            <span><b class="pc-num">$100</b> to your Stripe account</span>
+          </div>
+          <div class="ly-piece" style="right: 4%; bottom: 4%; left: auto; top: auto; width: 46%">
+            <span class="pc-k">Chip in</span>
+            <div class="pc-amts"><span>$5</span><span class="on">$25</span><span>$100</span></div>
+            <span class="pc-ok">$25 covers 1.3% of the card</span>
+            <span class="pc-btn">Chip in $25</span>
+          </div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece" style="left: 4%; top: 6%; width: 48%">
+            <span class="pc-k">Catalog · checked today</span>
+            <div class="pc-row pc-line"><span>GeForce RTX 5090 · 32 GB</span><span class="pc-num" data-assumed>$1,999</span></div>
+            <div class="pc-row pc-line"><span>Radeon RX 7900 XTX · 24 GB</span><span class="pc-num" data-assumed>$999</span></div>
+            <div class="pc-row pc-line"><span>GeForce RTX 5070 Ti · 16 GB</span><span class="pc-num" data-assumed>$749</span></div>
+            <div class="pc-row pc-line"><span>Arc B580 · 12 GB</span><span class="pc-num" data-assumed>$249</span></div>
+          </div>
+          <div class="ly-piece" style="right: 4%; bottom: 4%; left: auto; top: auto; width: 46%">
+            <span class="pc-k">README.md</span>
+            <span class="pc-badge"><b>GPU goal</b><span>RTX 5090 · 62%</span></span>
+          </div>
+          <div class="ly-piece pc-hide-sm" style="left: 60%; top: 30%; width: 36%">
+            <span class="pc-k">Price check</span>
+            <span class="pc-big pc-num" data-assumed>$999</span>
+            <span class="pc-k">Radeon RX 7900 XTX</span>
+          </div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece" style="left: 4%; top: 8%; width: 46%">
+            <span class="pc-ic"><img data-icon="github" src="assets/icons/github.svg" alt="" width="40" height="39">Signed in with GitHub</span>
+            <span class="pc-k">Your goal</span>
+            <span class="pc-big">Radeon RX 7900 XTX</span>
+            <span class="pc-btn">Set as my goal</span>
+          </div>
+          <div class="ly-piece" style="right: 4%; bottom: 4%; left: auto; top: auto; width: 46%">
+            <span class="pc-ok">Goal reached</span>
+            <span class="pc-big">GeForce RTX 5090</span>
+            <span class="pc-k"><span class="pc-num" data-assumed>$1,999</span> funded · order the card</span>
+          </div>
+        </div>
+      </div>
+      <div class="span-3 start-10 hero__cta"><a class="btn btn--primary" href="https://buymeagpu.com/start">Start my GPU goal</a></div>
+    </div></div>
+  </section>
+
+  <section class="section" id="catalog" aria-labelledby="catalog-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 class="span-5" id="catalog-h">GPU catalog with daily price checks</h2>
+        <p class="span-6 start-7">Choose any card from retailers' listings and set it as your goal. Each price is checked once a day, so your goal follows what the card costs. <a class="link" href="#steps">See the three steps</a></p>
+      </div>
+      <div class="ui app fill" role="img" aria-label="The Buy Me a GPU catalog checking today's prices beside a goal page for a GeForce RTX 5090 at 62% funded" data-ui-pause-host>
+        <div class="app__pane app__pane--list" data-ui-loop>
+          <div class="ui ui-panel ui-win" data-ui="window" data-open="Due" data-work="Checking" data-done="Checked">
+            <div class="ui-win__bar">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-win__crumb"><span class="mark" data-mark="dots" aria-hidden="true" style="width:14px;height:14px"></span>Catalog <i>/</i> <b>Price check</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Search</span><span class="ui-kbd">/</span></span>
+            </div>
+            <div class="ui-win__body">
+              <nav class="ui-win__side" aria-hidden="true">
+                <span class="ui-win__nav is-on">All cards<em>9</em></span>
+                <span class="ui-win__nav">24 GB and up<em>3</em></span>
+                <span class="ui-win__nav">16 GB<em>4</em></span>
+                <span class="ui-win__nav">12 GB<em>2</em></span>
+                <span class="ui-win__label">Makers</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>NVIDIA</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>AMD</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Intel</span>
+              </nav>
+              <div class="ui-win__main">
+                <div class="ui-win__cols" aria-hidden="true"><span>Card</span><span>Memory and price</span><span>Status</span><span>Checked</span></div>
+                <ul class="ui-win__rows" data-assumed>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">NV</span><span class="ui-win__who">GeForce RTX 5090</span><span class="ui-win__sub">32 GB · $1,999</span><span class="ui-win__st is-done" data-st>Checked</span><span class="ui-win__age">2h</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">NV</span><span class="ui-win__who">GeForce RTX 4090</span><span class="ui-win__sub">24 GB · $1,599</span><span class="ui-win__st is-done" data-st>Checked</span><span class="ui-win__age">2h</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">AM</span><span class="ui-win__who">Radeon RX 7900 XTX</span><span class="ui-win__sub">24 GB · $999</span><span class="ui-win__st" data-st>Due</span><span class="ui-win__age">1d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">NV</span><span class="ui-win__who">GeForce RTX 5080</span><span class="ui-win__sub">16 GB · $999</span><span class="ui-win__st" data-st>Due</span><span class="ui-win__age">1d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">NV</span><span class="ui-win__who">GeForce RTX 5070 Ti</span><span class="ui-win__sub">16 GB · $749</span><span class="ui-win__st" data-st>Due</span><span class="ui-win__age">1d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">AM</span><span class="ui-win__who">Radeon RX 9070 XT</span><span class="ui-win__sub">16 GB · $599</span><span class="ui-win__st" data-st>Due</span><span class="ui-win__age">1d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">NV</span><span class="ui-win__who">GeForce RTX 5070</span><span class="ui-win__sub">12 GB · $549</span><span class="ui-win__st" data-st>Due</span><span class="ui-win__age">1d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">NV</span><span class="ui-win__who">GeForce RTX 5060 Ti</span><span class="ui-win__sub">16 GB · $429</span><span class="ui-win__st" data-st>Due</span><span class="ui-win__age">1d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">IN</span><span class="ui-win__who">Arc B580</span><span class="ui-win__sub">12 GB · $249</span><span class="ui-win__st" data-st>Due</span><span class="ui-win__age">1d</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open">
+          <div class="ui ui-panel gp">
+            <div class="gp__bar"><span class="gp__url">buymeagpu.com/yourname</span><span class="gp__chip">Edit goal</span></div>
+            <div class="gp__card">
+              <span class="gp__chipart" aria-hidden="true"><i></i><i></i></span>
+              <span class="gp__name">GeForce RTX 5090</span>
+              <span class="gp__spec">32 GB · list price <span data-assumed>$1,999</span> · checked today</span>
+            </div>
+            <div class="gp__bar2"><i></i></div>
+            <div class="gp__raised"><span><b>$1,240</b> raised of $1,999</span><span>38 supporters</span></div>
+            <div class="gp__amts"><span>$5</span><span class="on">$25</span><span>$100</span><span>Other</span></div>
+            <span class="gp__covers">$25 covers 1.3% of the card</span>
+            <span class="gp__field">Your name or GitHub handle</span>
+            <span class="gp__field">A note for the engineer</span>
+            <span class="gp__go">Chip in $25</span>
+            <div class="gp__recent"><div><span>$100</span><span>2 hours ago</span></div><div><span>$25</span><span>5 hours ago</span></div><div><span>$5</span><span>yesterday</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="steps" style="--hm: 2" aria-labelledby="steps-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="steps-h">Fund a GPU in 3 steps</h2>
+      </div>
+      <div class="grid">
+        <article class="card card--row card--open span-4">
+          <span class="step-num">1</span>
+          <h3>Pick a GPU from the catalog</h3>
+          <p>Sign in with GitHub and set any card in the catalog as your goal.</p>
+          <div class="panel">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:320px;--ax:max(24px, 50% - 160px);--ay:40px;--ay-sm:24px">
+              <div class="ui ui-panel sp">
+                <span class="sp__row"><span class="pc-ic"><img loading="lazy" data-icon="github" src="assets/icons/github.svg" alt="" width="18" height="18" style="width:18px;height:18px">Signed in with GitHub</span></span>
+                <span class="sp__muted">Your goal</span>
+                <span class="sp__row"><b>Radeon RX 7900 XTX</b><span data-assumed>$999</span></span>
+                <span class="sp__muted">24 GB · price checked today</span>
+                <span class="sp__btn">Set as my goal</span>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--row card--open span-4">
+          <span class="step-num">2</span>
+          <h3>Share your GPU goal link</h3>
+          <p>Supporters choose $5, $25, $100 or their own amount and see what it covers.</p>
+          <div class="panel">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:320px;--ax:max(24px, 50% - 160px);--ay:40px;--ay-sm:24px">
+              <div class="ui ui-panel sp">
+                <span class="sp__muted">Chip in for a Radeon RX 7900 XTX</span>
+                <div class="sp__amts"><span>$5</span><span class="on">$25</span><span>$100</span></div>
+                <span class="sp__ok">$25 covers 2.5% of the card</span>
+                <span class="sp__btn">Chip in $25</span>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--row card--open span-4">
+          <span class="step-num">3</span>
+          <h3>Order the GPU once funded</h3>
+          <p>Contributions reach your Stripe account as they arrive. Order the card once it is funded.</p>
+          <div class="panel">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:340px;--ax:max(24px, 50% - 170px);--ay:40px;--ay-sm:24px">
+              <div class="ui ui-notify" data-ui="notify">
+                <ul class="ui-notify__list" data-notify-list>
+                  <li class="ui-note"><span class="ui-note__ico"><img loading="lazy" data-icon="stripe" src="assets/icons/stripe.svg" alt="" width="22" height="10" style="width:22px;height:10px"></span><span class="ui-note__text"><span class="ui-note__title">Payout sent<time>now</time></span><span class="ui-note__body">$100 to your Stripe account</span></span></li>
+                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Goal reached<time>2d</time></span><span class="ui-note__body">Radeon RX 7900 XTX is funded</span></span></li>
+                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-note__text"><span class="ui-note__title">New supporter<time>3d</time></span><span class="ui-note__body">$25 with a note</span></span></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section statement" id="statement" data-moment="letters-assemble" aria-labelledby="statement-h">
+    <div class="wrap">
+      <h2 class="mo-la__type" id="statement-h">Your users fund your GPU</h2>
+      <p class="mo-la__sub">Every contribution goes straight to your Stripe account, and your goal follows the card's price each day.</p>
+    </div>
+  </section>
+
+  <section class="section" id="badge" aria-labelledby="badge-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-5">
+          <h2 id="badge-h">A GPU goal badge for your README</h2>
+          <p class="t-lead">Paste one line into your README or docs. The badge shows your card and how much is funded, and links to your goal page.</p>
+          <div class="btn-row"><button class="btn btn--secondary" type="button" id="copy-md">Copy the badge code</button></div>
+        </div>
+        <div class="frame frame--split span-6 start-7">
+          <div class="stage stage--fade-br"><div class="at-rise to-edge" style="--w: 520px; --ax: 56px; --ay: 56px">
+            <div class="ui ui-panel rm">
+              <span class="rm__file">README.md</span>
+              <h4>your-project</h4>
+              <span class="rm__badge"><b>GPU goal</b><span>RTX 5090 · 62%</span></span>
+              <code class="rm__code" id="md-line">&lt;a href="https://buymeagpu.com/yourname"&gt;&lt;img src="https://buymeagpu.com/badge/yourname.svg" alt="GPU goal"&gt;&lt;/a&gt;</code>
+              <span class="rm__line" style="width: 92%"></span>
+              <span class="rm__line" style="width: 78%"></span>
+              <span class="rm__line" style="width: 85%"></span>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="questions" aria-labelledby="questions-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-4">
+          <h2 id="questions-h">Questions</h2>
+          <a class="link" href="mailto:hello@buymeagpu.example">Email us</a>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item"><h3>Who holds the money for a GPU goal?</h3><p>Stripe pays each contribution into your own account. Buy Me a GPU never holds it.</p></div>
+          <div class="faq__item"><h3>Which GPUs are in the catalog?</h3><p>Any card in the catalog, from retailers' listings, priced once a day.</p></div>
+          <div class="faq__item"><h3>What does the goal page show supporters?</h3><p>Your card, its price, how much is funded, and what their amount covers.</p></div>
+          <div class="faq__item sm-cut"><h3>What if the GPU price changes?</h3><p>Your goal follows the daily price check, so supporters see what the card costs today.</p></div>
+          <div class="faq__item sm-cut"><h3>Where does the GPU goal badge link?</h3><p>To your goal page, where supporters choose an amount and see what it covers.</p></div>
+          <div class="faq__item"><h3>What does a GPU goal cost?</h3><p>Starting a GPU goal is free.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Start a GPU goal for your project</h2>
+        <p class="t-small muted">Free to start. Sign in with GitHub.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="https://buymeagpu.com/start">Start my GPU goal<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>Buy Me a GPU</a>
+          <p class="footer__lede">GPU funding for engineers.</p>
+        </div>
+        <div class="span-2 start-9 footer__col"><h3>Product</h3><ul><li><a href="#catalog">Catalog</a></li><li><a href="#steps">Steps</a></li><li><a href="#badge">Badge</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#questions">Questions</a></li><li><a href="mailto:hello@buymeagpu.example">Email us</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Buy Me a GPU</span>
+        <div class="socials"></div>
+        <span>Product names and logos are trademarks of their owners</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="https://buymeagpu.com/start">Start my GPU goal</a>
+</nav>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script>
+  document.getElementById('copy-md').addEventListener('click', async (e) => {
+    const b = e.currentTarget, text = document.getElementById('md-line').textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Badge code copied'; }
+    catch { b.textContent = 'Select the line to copy it'; }
+    setTimeout(() => { b.textContent = 'Copy the badge code'; }, 2000);
+  });
+</script>
+</body>
+</html>

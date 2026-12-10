@@ -1,0 +1,40 @@
+/**
+ * Wrangler config: https://developers.cloudflare.com/workers/wrangler/configuration/
+ *
+ * The top level is production (buymeagpu.com); env.staging is staging.buymeagpu.com.
+ * Before the first remote deploy, create the databases and paste their ids below:
+ *   npx wrangler d1 create buymeagpu-staging
+ *   npx wrangler d1 create buymeagpu-prod
+ * Local development (npm run dev) uses a local D1 and works with the ids as they are.
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "buymeagpu",
+	"compatibility_date": "2026-12-08",
+	"main": "./workers/app.ts",
+	"observability": { "enabled": true },
+	"upload_source_maps": true,
+	"routes": [{ "pattern": "buymeagpu.com", "custom_domain": true }],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "buymeagpu-prod",
+			"database_id": "00000000-0000-0000-0000-000000000001",
+			"migrations_dir": "migrations"
+		}
+	],
+	"env": {
+		"staging": {
+			"name": "buymeagpu-staging",
+			"routes": [{ "pattern": "staging.buymeagpu.com", "custom_domain": true }],
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "buymeagpu-staging",
+					"database_id": "00000000-0000-0000-0000-000000000002",
+					"migrations_dir": "migrations"
+				}
+			]
+		}
+	}
+}
