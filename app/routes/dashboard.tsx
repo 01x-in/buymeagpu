@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { Form, redirect } from "react-router";
 import { z } from "zod";
+import { BadgeSnippet } from "~/components/badge-snippet";
 import { ChipIcon } from "~/components/chip-icon";
 import { PageShell } from "~/components/page-shell";
 import { getDb } from "~/db/client";
@@ -130,6 +131,14 @@ export function DashboardPage(props: DashboardProps): React.JSX.Element {
                   );
                 })}
               </Form>
+              <div className="embed badge-box">
+                <div>
+                  <h2 className="card-h">Add the badge to your README</h2>
+                  <p className="lead">It shows your card and how much is funded, and links to your page.</p>
+                  <img src={`/badge/${props.handle}.svg`} alt={`Buy me a GPU badge for ${props.handle}`} height={20} />
+                </div>
+                <BadgeSnippet handle={props.handle} />
+              </div>
             </div>
           </section>
         )
