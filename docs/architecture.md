@@ -236,17 +236,18 @@ Decision needed (section 12). The proposed default: the goal follows `current_pr
 
 ## 10. Environments and delivery
 
-Two environments only (decided 2026-12-11): there is no staging. Changes go from local straight to production.
+There is no staging step (decided 2026-12-11): releases go from local straight to production. A beta site exists alongside it for trying things early; it is not a gate before production.
 
 | Environment | Domain | Stripe | D1 |
 |---|---|---|---|
 | Local | `localhost` via `npm run dev` | test mode | local D1 |
-| Production | `buymeagpu.com` | live mode | `buymeagpu-prod` |
+| Beta | `beta.buymeagpu.com` (Worker `buymeagpu-beta`) | test mode | `buymeagpu-staging` (the old name; D1 can't be renamed) |
+| Production | `buymeagpu.com` (Worker `buymeagpu`) | live mode | `buymeagpu-prod` |
 
 - DNS for buymeagpu.com on Cloudflare; the Worker bound to the apex and `www` (redirect `www` to the apex).
 - GitHub Actions: typecheck, lint, Vitest, Drizzle migration check, Playwright against a local build, then `wrangler deploy` to production.
-- Migrations: Drizzle Kit generates SQL; `wrangler d1 migrations apply --remote` runs it on production before the deploy. Migrations must be backward compatible with the code still running, since there is no staging to catch a bad one.
-- Without staging, the safety net is: CI must pass, Playwright runs every key flow against a local build, and Workers versions let us roll back (`wrangler rollback`).
+- Migrations: Drizzle Kit generates SQL; `wrangler d1 migrations apply --remote` runs it on production before the deploy. Migrations must be backward compatible with the code still running, since nothing stands between a release and production.
+- The safety net is: CI must pass, Playwright runs every key flow against a local build, and Workers versions let us roll back (`wrangler rollback`).
 - Branches: work on `milestone/<slug>` or `task/<slug>`; never commit to `main` directly.
 
 ## 11. Testing

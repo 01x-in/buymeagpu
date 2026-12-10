@@ -32,14 +32,21 @@ The app runs at http://localhost:5173. `GET /healthz` answers `{"ok":true,"gpus"
 - `prototype/`: the static landing page the app was ported from, kept for reference
 - `docs/architecture.md`: the plan
 
-## Deploying (production only, no staging)
+## Deploying
 
-First time:
+Both databases already exist and their ids are in `wrangler.jsonc`. You need `npx wrangler login` once on a new machine.
 
-1. `npx wrangler login`
-2. `npx wrangler d1 create buymeagpu-prod` and paste the `database_id` into `wrangler.jsonc`.
-3. `npm run db:migrate:prod` then `npm run db:seed:prod`
-4. `npm run deploy`: builds and deploys the `buymeagpu` Worker on buymeagpu.com.
-5. Check https://buymeagpu.com/healthz
+**Production (buymeagpu.com).** Releases go straight here; there is no staging step.
 
-After that, every release: CI green, `npm run db:migrate:prod` if there is a new migration, then `npm run deploy`. If a release breaks something, `npx wrangler rollback` returns to the previous version.
+1. CI green.
+2. `npm run db:migrate:prod` if there is a new migration.
+3. `npm run deploy`
+4. Check https://buymeagpu.com/healthz
+
+If a release breaks something, `npx wrangler rollback` returns to the previous version.
+
+**Beta (beta.buymeagpu.com).** Optional, for trying something early. Uses its own database (still named `buymeagpu-staging`).
+
+1. `npm run db:migrate:beta` if there is a new migration.
+2. `npm run deploy:beta`
+3. Check https://beta.buymeagpu.com/healthz
