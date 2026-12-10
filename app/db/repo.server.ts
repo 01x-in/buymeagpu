@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { AccountsRepo } from "~/server/accounts";
 import type { PaymentsRepo } from "~/server/payments";
+import type { PricesRepo } from "~/server/prices";
 import type { Db } from "./client";
-import { contributions, goals, gpus, profiles, users, webhookEvents, type Gpu } from "./schema";
+import { contributions, goals, gpus, priceChecks, profiles, users, webhookEvents, type Gpu } from "./schema";
 
 export function d1AccountsRepo(db: Db): AccountsRepo {
   return {
@@ -139,6 +140,40 @@ export function d1PaymentsRepo(db: Db): PaymentsRepo {
       return row?.accountId ?? accountId;
     },
   };
+}
+
+export function d1PricesRepo(db: Db): PricesRepo {
+  return {
+    async listActiveGpus() {
+      return db
+        .select({
+          id: gpus.id,
+          name: gpus.name,
+          listPriceCents: gpus.listPriceCents,
+          currentPriceCents: gpus.currentPriceCents,
+          bestbuySku: gpus.bestbuySku,
+        })
+        .from(gpus)
+        .where(eq(gpus.active, true));
+    },
+    async savePrice(gpuId, quote, at) {
+      // One batch, one transaction: the history row, the card's price and its goals' targets change together.
+      await db.batch([
+        db.insert(priceChecks).values({ gpuId, priceCents: quote.priceCents, source: quote.source, checkedAt: at }),
+        db.update(gpus).set({ currentPriceCents: quote.priceCents, priceSource: quote.source, priceCheckedAt: at }).where(eq(gpus.id, gpuId)),
+        db.update(goals).set({ targetCents: quote.priceCents }).where(and(eq(goals.gpuId, gpuId), eq(goals.status, "active"))),
+      ]);
+    },
+  };
+}
+
+/** Price checks for a card since a time, oldest first. */
+export async function priceHistory(db: Db, gpuId: string, since: number): Promise<Array<{ priceCents: number; checkedAt: number }>> {
+  return db
+    .select({ priceCents: priceChecks.priceCents, checkedAt: priceChecks.checkedAt })
+    .from(priceChecks)
+    .where(and(eq(priceChecks.gpuId, gpuId), gte(priceChecks.checkedAt, since)))
+    .orderBy(asc(priceChecks.checkedAt));
 }
 
 /** The catalog, most expensive first. */
