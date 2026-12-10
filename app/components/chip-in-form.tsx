@@ -25,7 +25,7 @@ export function ChipInForm({ handle, targetCents, error }: ChipInFormProps): Rea
             key={d}
             className="amt"
             type="button"
-            aria-pressed={custom === "" && preset === d}
+            aria-pressed={parsed.ok && parsed.dollars === null && preset === d}
             onClick={() => {
               setCustom("");
               setPreset(d);

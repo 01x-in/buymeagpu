@@ -1,0 +1,16 @@
+{
+ "palettes": [],
+ "types": [],
+ "dealt": [
+  "funnel",
+  "host",
+  "gabarito"
+ ],
+ "moments": [
+  {
+   "id": "letters-assemble",
+   "at": "2026-12-10T21:06:12.774Z",
+   "seed": "3d9a8122"
+  }
+ ]
+}

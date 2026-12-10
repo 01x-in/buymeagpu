@@ -68,6 +68,7 @@ export function d1PaymentsRepo(db: Db): PaymentsRepo {
             raisedCents: goals.raisedCents,
             stripeAccountId: profiles.stripeAccountId,
             chargesEnabled: profiles.stripeChargesEnabled,
+            payoutsEnabled: profiles.stripePayoutsEnabled,
           })
           .from(profiles)
           .innerJoin(goals, and(eq(goals.userId, profiles.userId), eq(goals.status, "active")))

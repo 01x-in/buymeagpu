@@ -61,6 +61,10 @@ export function stripeGateway(secretKey: string): StripeGateway {
       const page = await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 }, { stripeAccount: accountId });
       return page.data[0]?.id ?? null;
     },
+    async retrieveAccountStatus(accountId) {
+      const account = await stripe.accounts.retrieve(accountId);
+      return { chargesEnabled: account.charges_enabled ?? false, payoutsEnabled: account.payouts_enabled ?? false };
+    },
     async listSupportedCountries() {
       const ids: string[] = [];
       for await (const spec of stripe.countrySpecs.list({ limit: 100 })) ids.push(spec.id);

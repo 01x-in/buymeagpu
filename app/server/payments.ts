@@ -28,6 +28,7 @@ export type GoalPage = {
   raisedCents: number;
   stripeAccountId: string | null;
   chargesEnabled: boolean;
+  payoutsEnabled: boolean;
 };
 
 export type ContributionLookup = { sessionId: string } | { paymentIntentId: string };
@@ -77,6 +78,8 @@ export interface StripeGateway {
   listSupportedCountries(): Promise<string[]>;
   /** The Checkout Session that created a payment intent on a connected account, if any. */
   findCheckoutSessionId(accountId: string, paymentIntentId: string): Promise<string | null>;
+  /** The account's status as Stripe has it now. */
+  retrieveAccountStatus(accountId: string): Promise<AccountStatus>;
 }
 
 // ---- chip-in form ----
@@ -116,6 +119,13 @@ export function parseChipIn(form: Record<string, unknown>): ChipInParse {
 
 // ---- checkout ----
 
+/** Money is taken only when the creator's Stripe account can both take payments and pay them out. */
+export function acceptsPayments<T extends Pick<GoalPage, "stripeAccountId" | "chargesEnabled" | "payoutsEnabled">>(
+  page: T,
+): page is T & { stripeAccountId: string } {
+  return page.stripeAccountId !== null && page.chargesEnabled && page.payoutsEnabled;
+}
+
 export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: "no-goal" | "not-accepting" };
 
 /** A Checkout Session on the creator's own Stripe account (direct charge), and a pending contribution. */
@@ -128,7 +138,7 @@ export async function startCheckout(
 ): Promise<CheckoutResult> {
   const page = await repo.findGoalPage(input.handle);
   if (!page) return { ok: false, reason: "no-goal" };
-  if (!page.chargesEnabled || !page.stripeAccountId) return { ok: false, reason: "not-accepting" };
+  if (!acceptsPayments(page)) return { ok: false, reason: "not-accepting" };
 
   const session = await stripe.createCheckoutSession({
     accountId: page.stripeAccountId,
@@ -222,12 +232,15 @@ async function apply(repo: PaymentsRepo, stripe: StripeGateway, event: StripeEve
         const sessionId = await stripe.findCheckoutSessionId(event.account, pi);
         if (sessionId) await repo.attachPaymentIntent(sessionId, pi);
       }
-      await repo.transitionContribution({ paymentIntentId: pi }, ["pending"], to, { raisedSign: 0 });
+      if (await repo.transitionContribution({ paymentIntentId: pi }, ["pending"], to, { raisedSign: 0 })) return;
+      // The payment was confirmed while we were matching it: it is counted now, so take it back off.
+      await repo.transitionContribution({ paymentIntentId: pi }, ["succeeded"], to, { raisedSign: -1 });
       return;
     }
     case "account.updated": {
-      const a = event.data.object;
-      await repo.setAccountStatus(a.id, { chargesEnabled: a.charges_enabled, payoutsEnabled: a.payouts_enabled }, event.created);
+      // Read the status now rather than trust the snapshot: two updates in the same second can arrive in any order.
+      const accountId = event.data.object.id;
+      await repo.setAccountStatus(accountId, await stripe.retrieveAccountStatus(accountId), event.created);
       return;
     }
   }
@@ -253,7 +266,8 @@ export async function connectStripe(
     const country = countryInput.trim().toUpperCase();
     const supported = await stripe.listSupportedCountries();
     if (!supported.includes(country)) return { ok: false, reason: "unsupported-country" };
-    const created = await stripe.createExpressAccount(country, `express-account-${userId}`);
+    // The key includes the country: a retry with the same country gets the same account back, and another country never reuses the key.
+    const created = await stripe.createExpressAccount(country, `express-account-${userId}-${country}`);
     accountId = await repo.saveStripeAccountIfNone(userId, created.id, country);
   }
 

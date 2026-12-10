@@ -36,6 +36,7 @@ function memoryRepo(): Memory {
       raisedCents: 0,
       stripeAccountId: "acct_1",
       chargesEnabled: true,
+      payoutsEnabled: true,
     },
     contributions: [],
     events: new Set(),
@@ -76,11 +77,22 @@ function memoryRepo(): Memory {
   return m;
 }
 
-function fakeStripe(): StripeGateway & { sessions: unknown[]; created: Array<{ country: string; key: string }>; sessionForPi: Record<string, string> } {
-  const f = {
+type FakeStripe = StripeGateway & {
+  sessions: unknown[];
+  created: Array<{ country: string; key: string }>;
+  sessionForPi: Record<string, string>;
+  accountStatus: { chargesEnabled: boolean; payoutsEnabled: boolean };
+  /** Runs while a session is being looked up, to simulate another event landing at that moment. */
+  duringLookup: (() => Promise<void>) | null;
+};
+
+function fakeStripe(): FakeStripe {
+  const f: FakeStripe = {
     sessions: [] as unknown[],
     created: [] as Array<{ country: string; key: string }>,
     sessionForPi: {} as Record<string, string>,
+    accountStatus: { chargesEnabled: true, payoutsEnabled: true },
+    duringLookup: null,
     async createCheckoutSession(params: Parameters<StripeGateway["createCheckoutSession"]>[0]) {
       f.sessions.push(params);
       return { id: `cs_${f.sessions.length}`, url: `https://checkout.stripe.com/c/pay/cs_${f.sessions.length}` };
@@ -93,13 +105,17 @@ function fakeStripe(): StripeGateway & { sessions: unknown[]; created: Array<{ c
       return `https://connect.stripe.com/setup/e/${accountId}?r=${encodeURIComponent(refreshUrl)}&ok=${encodeURIComponent(returnUrl)}`;
     },
     async listSupportedCountries() { return ["US", "GB", "DE"]; },
-    async findCheckoutSessionId(_accountId: string, paymentIntentId: string) { return f.sessionForPi[paymentIntentId] ?? null; },
+    async findCheckoutSessionId(_accountId: string, paymentIntentId: string) {
+      if (f.duringLookup) await f.duringLookup();
+      return f.sessionForPi[paymentIntentId] ?? null;
+    },
+    async retrieveAccountStatus() { return f.accountStatus; },
   };
   return f;
 }
 
 let repo: Memory;
-let stripe: ReturnType<typeof fakeStripe>;
+let stripe: FakeStripe;
 beforeEach(() => {
   repo = memoryRepo();
   stripe = fakeStripe();
@@ -156,7 +172,9 @@ describe("startCheckout", () => {
   it("refuses when the creator can't take payments yet", async () => {
     repo.page = { ...repo.page, chargesEnabled: false };
     expect(await startCheckout(repo, stripe, input, ORIGIN, NOW)).toEqual({ ok: false, reason: "not-accepting" });
-    repo.page = { ...repo.page, chargesEnabled: true, stripeAccountId: null };
+    repo.page = { ...repo.page, chargesEnabled: true, payoutsEnabled: false };
+    expect(await startCheckout(repo, stripe, input, ORIGIN, NOW)).toEqual({ ok: false, reason: "not-accepting" });
+    repo.page = { ...repo.page, payoutsEnabled: true, stripeAccountId: null };
     expect(await startCheckout(repo, stripe, input, ORIGIN, NOW)).toEqual({ ok: false, reason: "not-accepting" });
     expect(stripe.sessions).toHaveLength(0);
   });
@@ -252,16 +270,38 @@ describe("applyStripeEvent", () => {
     expect(repo.page.raisedCents).toBe(0);
   });
 
+  it("keeps a refund when the payment is confirmed in the middle of matching it", async () => {
+    await checkout(2_500);
+    stripe.sessionForPi = { pi_1: "cs_1" };
+    stripe.duringLookup = async () => {
+      stripe.duringLookup = null;
+      await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1"));
+    };
+    expect(await applyStripeEvent(repo, stripe, refunded("evt_2"))).toBe("applied");
+    expect(status("refunded")).toBe(true);
+    expect(repo.page.raisedCents).toBe(0);
+  });
+
   it("stores whether a connected account can take payments and pay out", async () => {
+    stripe.accountStatus = { chargesEnabled: true, payoutsEnabled: false };
     const updated = { id: "evt_4", type: "account.updated", account: "acct_1", created: 300, data: { object: { id: "acct_1", charges_enabled: true, payouts_enabled: false } } };
     expect(await applyStripeEvent(repo, stripe, updated)).toBe("applied");
     expect(repo.account).toMatchObject({ charges: true, payouts: false, statusAt: 300 });
   });
 
+  it("stores the account's current status from Stripe, not the event's snapshot", async () => {
+    stripe.accountStatus = { chargesEnabled: false, payoutsEnabled: false };
+    const stale = { id: "evt_8", type: "account.updated", account: "acct_1", created: 300, data: { object: { id: "acct_1", charges_enabled: true, payouts_enabled: true } } };
+    await applyStripeEvent(repo, stripe, stale);
+    expect(repo.account).toMatchObject({ charges: false, payouts: false });
+  });
+
   it("ignores an account update older than the one already stored", async () => {
     const newer = { id: "evt_5", type: "account.updated", account: "acct_1", created: 500, data: { object: { id: "acct_1", charges_enabled: false, payouts_enabled: false } } };
     const older = { id: "evt_6", type: "account.updated", account: "acct_1", created: 400, data: { object: { id: "acct_1", charges_enabled: true, payouts_enabled: true } } };
+    stripe.accountStatus = { chargesEnabled: false, payoutsEnabled: false };
     await applyStripeEvent(repo, stripe, newer);
+    stripe.accountStatus = { chargesEnabled: true, payoutsEnabled: true };
     await applyStripeEvent(repo, stripe, older);
     expect(repo.account).toMatchObject({ charges: false, payouts: false, statusAt: 500 });
   });
@@ -275,7 +315,7 @@ describe("applyStripeEvent", () => {
 describe("connectStripe", () => {
   it("creates an Express account in a supported country, once per person, and returns the onboarding link", async () => {
     const result = await connectStripe(repo, stripe, "user_1", "gb", ORIGIN);
-    expect(stripe.created).toEqual([{ country: "GB", key: "express-account-user_1" }]);
+    expect(stripe.created).toEqual([{ country: "GB", key: "express-account-user_1-GB" }]);
     expect(repo.account).toMatchObject({ accountId: "acct_new", country: "GB" });
     expect(result).toEqual({
       ok: true,

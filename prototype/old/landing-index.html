@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buy me a GPU: fund your next GPU</title>
+<meta name="description" content="Pick a graphics card as your goal and let anyone chip in, from friends and followers to strangers. Payouts go straight to your Stripe account.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Buy me a GPU">
+<meta property="og:description" content="Fund your next GPU. A page where your supporters chip in toward the card you need.">
+<meta property="og:url" content="https://buymeagpu.com/">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://buymeagpu.com/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --green:#76b900;        /* fills, buttons, bars */
+    --green-hover:#86cc0a;
+    --green-text:#4d7a00;   /* green used as text: 5.2:1 on white */
+    --green-t:#f2f8e6; --green-t2:#e3f0c8;
+    --ink:#0b0b0b; --ink2:#1a1a1a; --mute:#555; --line:#e6e6e6; --white:#fff;
+    --font:'Outfit',ui-sans-serif,system-ui,-apple-system,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--white);color:var(--ink);font:18px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  button,input,textarea{font:inherit;color:inherit}
+  :focus-visible{outline:3px solid var(--green-text);outline-offset:3px;border-radius:6px}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 28px}
+  .skip{position:absolute;left:12px;top:-60px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:20}
+  .skip:focus{top:12px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* nav */
+  nav.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:20px 0}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;letter-spacing:-.02em}
+  .links{display:flex;gap:34px;font-weight:500;font-size:16px}
+  .links a:hover{color:var(--green-text)}
+  .navr{display:flex;justify-content:flex-end;align-items:center;gap:12px}
+  .search{display:flex;align-items:center;gap:10px;height:48px;width:min(300px,100%);padding:0 18px;border-radius:999px;background:#f3f3f3;color:var(--mute);transition:background .15s,box-shadow .15s}
+  .search:focus-within{background:#fff;box-shadow:0 0 0 2px var(--green-text)}
+  .search svg{flex:none}
+  .search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:16px;color:var(--ink)}
+  .search input::placeholder{color:#6f6f6f}
+  .user{width:48px;height:48px;flex:none;border-radius:50%;border:1.5px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;transition:border-color .15s,background .15s}
+  .user:hover{border-color:var(--ink);background:#f6f6f6}
+  dialog.auth{margin:auto;border:0;border-radius:28px;padding:36px 32px 28px;width:min(420px,calc(100% - 32px));box-shadow:0 30px 80px -20px #0006;text-align:center}
+  dialog.auth::backdrop{background:#0b0b0b66}
+  .auth h2{font-size:30px;margin:12px 0 8px}
+  .auth p{color:var(--mute);font-size:16px;margin-bottom:24px}
+  .auth .pill{width:100%;gap:10px}
+  .auth .gh{background:var(--ink);color:#fff}
+  .auth .gh:hover{background:#2a2a2a}
+  .auth .gg{background:#fff;color:var(--ink);border:1.5px solid #d4d4d4;margin-top:12px}
+  .auth .gg:hover{background:#f6f6f6}
+  .auth .x{position:absolute;top:14px;right:14px;width:44px;height:44px;border:0;border-radius:50%;background:none;font-size:24px;line-height:1;cursor:pointer;color:var(--mute)}
+  .auth .x:hover{background:#f3f3f3}
+  .auth > svg{display:block;margin:0 auto}
+  .auth .claimed{display:flex;align-items:center;justify-content:center;gap:4px;margin:4px auto 0;font:500 30px var(--font);letter-spacing:-.02em}
+  .auth .claimed b{font-weight:600}
+  .auth .claimed[hidden]{display:none}
+  .auth .claimed svg{width:52px;height:52px;flex:none}
+  .auth .claimed span{color:var(--mute);font-weight:500}
+  .auth .claimed b{color:var(--green-text)}
+  .auth .or{display:flex;align-items:center;gap:12px;margin:20px 0 16px;color:var(--mute);font-size:14px}
+  .auth .or::before,.auth .or::after{content:"";flex:1;height:1px;background:var(--line)}
+  .auth form{display:grid;gap:10px;text-align:left}
+  .auth label{font-size:14px;font-weight:600}
+  .auth input[type=email]{height:52px;border:1px solid #cfcfcf;border-radius:14px;padding:0 16px;font-size:16px;background:#fafafa}
+  .auth input[type=email]:focus{outline:2px solid var(--green-text);background:#fff}
+  .auth .msg{font-size:14px;min-height:1.2em;color:var(--mute);text-align:center}
+  .auth .msg.bad{color:#b3261e}
+  .auth small{display:block;margin-top:16px;font-size:13px;color:var(--mute)}
+
+  /* one button style, two sizes */
+  .pill{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:999px;padding:0 24px;height:48px;font-weight:600;font-size:16px;cursor:pointer;
+    background:var(--green);color:var(--ink);transition:transform .15s,background .15s;white-space:nowrap}
+  .pill:hover{background:var(--green-hover);transform:translateY(-1px)}
+  .pill:active{transform:translateY(1px)}
+  .pill.lg{height:60px;padding:0 32px;font-size:18px}
+
+  /* hero */
+  .hero{text-align:center;padding:72px 0 104px}
+  .tagline{display:inline-flex;align-items:center;gap:10px;font-size:16px;font-weight:500;color:var(--mute)}
+  .tagline .dollar{flex:none;font-size:20px;line-height:1}
+  h1{font-size:clamp(48px,8.4vw,112px);line-height:.98;letter-spacing:-.045em;font-weight:800;margin:22px auto 26px;max-width:11ch}
+  h1 em{font-style:normal;color:var(--green)}
+  .sub{font-size:clamp(19px,2vw,23px);color:var(--ink2);max-width:34ch;margin:0 auto 40px}
+  .claim{display:flex;align-items:center;max-width:560px;margin:0 auto;background:#fff;border:1.5px solid #d4d4d4;border-radius:999px;
+    padding:6px 6px 6px 26px;box-shadow:0 16px 40px -20px #0003;transition:border-color .15s,box-shadow .15s}
+  .claim:focus-within{border-color:var(--green-text);box-shadow:0 0 0 4px #76b90033,0 16px 40px -20px #0003}
+  .claim label{font-weight:600;font-size:19px;white-space:nowrap}
+  .claim input{flex:1;min-width:0;border:0;outline:0;font-size:19px;font-weight:500;background:transparent;padding:12px 0}
+  .claim input::placeholder{color:#8a8a8a}
+  .free{font-size:15px;color:var(--mute);margin-top:14px}
+  .err{font-size:15px;color:#b3261e;margin-top:12px}
+  .err:empty{display:none}
+  .err.ok{color:var(--ink2)}
+  .err a{color:var(--green-text);font-weight:600;text-decoration:underline}
+
+  /* sections */
+  section{padding:40px 0}
+  .block{border-radius:40px;padding:80px 64px}
+  .tint{background:var(--green-t)}
+  .kick{font-size:15px;font-weight:600;letter-spacing:.02em;color:var(--green-text);margin-bottom:12px}
+  h2{font-size:clamp(36px,4.6vw,56px);line-height:1.03;letter-spacing:-.04em;font-weight:800;margin-bottom:18px}
+  .lead{font-size:20px;color:var(--ink2);max-width:38ch}
+  .center{text-align:center}
+  .center .lead{margin:0 auto}
+  code{font:500 .86em var(--mono);background:#fff;border:1px solid var(--green-t2);padding:2px 7px;border-radius:7px}
+
+  /* support split */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:start}
+  .ticks{list-style:none;margin-top:28px;display:grid;gap:14px}
+  .ticks li{display:flex;gap:12px;align-items:flex-start}
+  .ticks li::before{content:"";flex:none;width:24px;height:24px;border-radius:50%;margin-top:2px;
+    background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%230b0b0b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+
+  .widget{background:#fff;border-radius:28px;padding:32px;box-shadow:0 30px 60px -30px #0003;border:1px solid var(--line)}
+  .url{font:500 13px var(--mono);color:var(--mute);margin-bottom:16px}
+  .goal{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+  .goal b{display:block;font-size:22px;letter-spacing:-.02em;line-height:1.15}
+  .goal small{color:var(--mute);font-size:15px}
+  .bar{height:12px;border-radius:99px;background:var(--green-t2);overflow:hidden;margin:6px 0 8px}
+  .bar i{display:block;height:100%;width:62%;background:var(--green);border-radius:99px}
+  .raised{display:flex;justify-content:space-between;font-size:15px;color:var(--mute);margin-bottom:22px}
+  .raised strong{color:var(--ink);font-family:var(--mono);font-weight:500}
+  .widget h3{font-size:20px;letter-spacing:-.01em;margin-bottom:12px}
+  .amts{display:flex;align-items:center;gap:10px;background:var(--green-t);border:1px solid var(--green-t2);border-radius:16px;padding:12px;margin-bottom:10px;flex-wrap:wrap}
+  .amt{height:48px;min-width:64px;padding:0 14px;border-radius:999px;border:1px solid var(--green-t2);background:#fff;font-weight:600;cursor:pointer;transition:.15s}
+  .amt:hover{border-color:var(--green-text)}
+  .amt[aria-pressed="true"]{background:var(--green);border-color:var(--green)}
+  .other{display:flex;align-items:center;gap:6px;font-weight:600}
+  .other input{width:84px;height:48px;border-radius:12px;border:1px solid var(--green-t2);text-align:center;font-weight:600;background:#fff}
+  .covers{font-size:15px;font-weight:600;color:var(--green-text);margin-bottom:16px;min-height:1.4em}
+  .field{display:grid;gap:6px;margin-bottom:12px}
+  .field label{font-size:14px;font-weight:600}
+  .field input,.field textarea{width:100%;border:1px solid #cfcfcf;background:#fafafa;border-radius:12px;padding:13px 16px;font-size:16px;resize:none}
+  .field input:focus,.field textarea:focus{outline:2px solid var(--green-text);background:#fff}
+  .widget .pill{width:100%;margin-top:4px}
+  .note{font-size:14px;color:var(--mute);text-align:center;margin-top:12px;min-height:1.4em}
+
+  /* catalog */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:48px;text-align:left}
+  .card{border:1px solid var(--line);border-radius:28px;padding:30px;display:flex;flex-direction:column;gap:6px;transition:transform .15s,box-shadow .15s}
+  .card:hover{transform:translateY(-2px);box-shadow:0 18px 40px -24px #0003}
+  .card .ic{width:60px;height:60px;border-radius:16px;background:var(--green-t);display:grid;place-items:center;margin-bottom:14px}
+  .card h3{font-size:23px;letter-spacing:-.02em}
+  .card p{color:var(--mute);font-size:16px}
+  .price{font:500 15px var(--mono);margin-top:auto;padding-top:16px;display:flex;justify-content:space-between;align-items:center}
+  .price a{font:600 15px var(--font);color:var(--green-text)}
+  .price a:hover{text-decoration:underline}
+  .fine{font-size:14px;color:var(--mute);margin-top:20px}
+
+  /* steps */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:48px;text-align:left}
+  .step{background:#fff;border-radius:28px;padding:30px;border:1px solid var(--green-t2)}
+  .step .n{width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--green);display:grid;place-items:center;font-weight:700;margin-bottom:18px}
+  .step h3{font-size:23px;letter-spacing:-.02em;margin-bottom:6px}
+  .step p{color:var(--ink2);font-size:16px}
+  .step img{vertical-align:middle}
+
+  /* badge */
+  .embed{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}
+  .term{background:var(--ink);border-radius:22px;overflow:hidden;box-shadow:0 30px 60px -30px #0006;color:#e6e6e6}
+  .term-top{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #222}
+  .term-top i{width:11px;height:11px;border-radius:50%;background:#333}
+  .tabs{display:flex;gap:4px;margin-left:auto}
+  .tabs button{background:none;border:0;color:#aaa;font:500 13px var(--mono);height:44px;padding:0 14px;border-radius:10px;cursor:pointer}
+  .tabs button[aria-selected="true"]{background:#222;color:var(--green)}
+  .term pre{margin:0;padding:24px 22px 18px;font:500 14px/1.7 var(--mono);white-space:pre-wrap;word-break:break-all;min-height:110px}
+  .term pre .g{color:var(--green)}
+  .term-foot{display:flex;justify-content:space-between;align-items:center;padding:0 22px 20px;gap:12px;flex-wrap:wrap}
+  .badge{display:inline-flex;border-radius:6px;overflow:hidden;font:600 13px var(--font);line-height:1}
+  .badge span{padding:8px 10px;background:#333;color:#fff;display:flex;align-items:center;gap:6px}
+  .badge span+span{background:var(--green);color:var(--ink)}
+  .copy{height:44px;padding:0 20px;background:#222;color:#fff;border:1px solid #444;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer}
+  .copy:hover{border-color:var(--green)}
+
+  /* faq */
+  .faq{max-width:820px;margin:44px auto 0;text-align:left}
+  details{background:#f6f6f6;border-radius:18px;padding:22px 28px;margin-bottom:12px}
+  summary{cursor:pointer;list-style:none;font-size:20px;font-weight:600;display:flex;justify-content:space-between;gap:20px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";font-size:26px;line-height:1;color:var(--green-text);transition:transform .2s}
+  details[open] summary::after{transform:rotate(45deg)}
+  details p{color:var(--ink2);margin-top:10px}
+
+  /* close + footer */
+  .final{text-align:center;padding:104px 24px 112px}
+  .final h2{font-size:clamp(42px,6vw,78px);max-width:14ch;margin:0 auto 14px}
+  .final p{color:var(--mute);margin-bottom:32px}
+  footer{border-top:1px solid var(--line);padding:28px 0 48px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+  footer nav{display:flex;gap:24px;flex-wrap:wrap}
+  footer a:hover{color:var(--ink)}
+
+  @media (max-width:900px){
+    nav.top{grid-template-columns:1fr auto}.links{display:none}
+    .split,.cards,.steps,.embed{grid-template-columns:1fr}
+    .block{padding:56px 24px;border-radius:28px}
+    .split,.embed{gap:40px}
+    .hero{padding:56px 0 80px}
+  }
+  @media (max-width:560px){
+    body{font-size:17px}
+    .wrap{padding:0 18px}
+    .logo{font-size:18px}
+    .search{display:none}
+    .claim{flex-wrap:wrap;border-radius:24px;padding:10px 10px 10px 20px}
+    .claim label,.claim input{font-size:17px}
+    .claim .pill{width:100%;margin-top:6px}
+    .block{padding:44px 18px}
+    .widget{padding:22px}
+    .amt{min-width:56px}
+    .tabs button{padding:0 10px}
+    .final .pill{width:100%}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="chip" viewBox="0 0 40 40">
+    <rect x="3" y="9" width="34" height="20" rx="4" fill="#0b0b0b"/>
+    <circle cx="14" cy="19" r="6" fill="#76b900"/><circle cx="14" cy="19" r="2" fill="#0b0b0b"/>
+    <circle cx="27" cy="19" r="6" fill="#76b900"/><circle cx="27" cy="19" r="2" fill="#0b0b0b"/>
+    <rect x="10" y="29" width="20" height="4" rx="1" fill="#76b900"/>
+  </symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="wrap">
+  <nav class="top" aria-label="Main">
+    <a href="#top" class="logo" id="top"><svg width="34" height="34" aria-hidden="true"><use href="#chip"/></svg>Buy me a GPU</a>
+    <div class="links"><a href="#how">How it works</a><a href="#catalog">Catalog</a><a href="#faq">FAQ</a></div>
+    <div class="navr">
+      <form class="search" role="search" action="#" onsubmit="return false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <label for="q" class="sr">Search people</label>
+        <input id="q" type="search" placeholder="Search people" autocomplete="off">
+      </form>
+      <button class="user" type="button" id="open-auth" aria-haspopup="dialog" aria-label="Log in or sign up">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b0b0b" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <main id="main">
+  <header class="hero">
+    <p class="tagline"><span class="dollar" aria-hidden="true">💰</span>Every contribution goes straight to your Stripe account</p>
+    <h1>Fund your next <em>training run</em></h1>
+    <p class="sub">Pick a GPU as your goal and share your page. Anyone can chip in, whether they're friends, followers or strangers!</p>
+    <form class="claim" id="claim" action="https://buymeagpu.com/start" method="get" novalidate>
+      <label for="handle">buymeagpu.com/</label>
+      <input id="handle" name="handle" placeholder="yourname" autocomplete="username" spellcheck="false" maxlength="30" aria-describedby="handle-err">
+      <button class="pill lg" type="submit">Start my GPU goal</button>
+    </form>
+    <p class="err" id="handle-err" role="status"></p>
+    <p class="free">It's free and takes less than a minute.</p>
+  </header>
+  </main>
+</div>
+
+<div class="wrap">
+  <section id="how" aria-labelledby="how-h">
+    <div class="block tint split">
+      <div>
+        <p class="kick">Your goal page</p>
+        <h2 id="how-h">Show people the card you're saving for.</h2>
+        <p class="lead">Set a real GPU as your goal and share one link. Whether you're a student, a researcher or an open-source maintainer, your supporters see exactly what they're funding and how close you are.</p>
+        <ul class="ticks">
+          <li>Your goal is a real card at today's price, not a vague target</li>
+          <li>Every supporter sees how much of the card their money covers</li>
+          <li>Payouts go straight to your Stripe account. We never hold the money.</li>
+        </ul>
+      </div>
+
+      <form class="widget" id="give" aria-labelledby="give-h">
+        <p class="url">buymeagpu.com/yourname</p>
+        <div class="goal">
+          <svg width="56" height="56" aria-hidden="true"><use href="#chip"/></svg>
+          <div><b>GeForce RTX 5090</b><small>32 GB · list price $1,999</small></div>
+        </div>
+        <div class="bar" role="img" aria-label="62% funded"><i></i></div>
+        <p class="raised"><span><strong>$1,240</strong> of $1,999</span><span>62% funded</span></p>
+
+        <h3 id="give-h">Chip in for the card</h3>
+        <div class="amts" role="group" aria-label="Amount">
+          <button class="amt" type="button" aria-pressed="false" data-v="5">$5</button>
+          <button class="amt" type="button" aria-pressed="true" data-v="25">$25</button>
+          <button class="amt" type="button" aria-pressed="false" data-v="100">$100</button>
+          <span class="other"><label for="custom">Other $</label><input id="custom" inputmode="numeric" autocomplete="off"></span>
+        </div>
+        <p class="covers" id="covers" aria-live="polite">$25 covers 1.3% of the card</p>
+        <div class="field"><label for="g-name">Your name or GitHub handle</label><input id="g-name" autocomplete="nickname"></div>
+        <div class="field"><label for="g-note">A note for the engineer</label><textarea id="g-note" rows="2"></textarea></div>
+        <button class="pill lg" type="submit" id="give-btn">Chip in $25</button>
+        <p class="note" id="give-note" role="status">This is how your page looks to supporters.</p>
+      </form>
+    </div>
+  </section>
+
+  <section id="catalog" class="center" aria-labelledby="catalog-h">
+    <div class="block">
+      <p class="kick">The catalog</p>
+      <h2 id="catalog-h">Pick the card you need.</h2>
+      <p class="lead">Cards come from retailers' listings. Each price is checked once a day, so your goal follows what the card costs.</p>
+      <div class="cards">
+        <article class="card">
+          <div class="ic"><svg width="38" height="38" aria-hidden="true"><use href="#chip"/></svg></div>
+          <h3>GeForce RTX 5090</h3>
+          <p>32 GB. For training and running large models locally.</p>
+          <p class="price"><span>$1,999</span><a href="https://buymeagpu.com/start">Set as my goal</a></p>
+        </article>
+        <article class="card">
+          <div class="ic"><svg width="38" height="38" aria-hidden="true"><use href="#chip"/></svg></div>
+          <h3>Radeon RX 7900 XTX</h3>
+          <p>24 GB. A lot of memory for the price.</p>
+          <p class="price"><span>$999</span><a href="https://buymeagpu.com/start">Set as my goal</a></p>
+        </article>
+        <article class="card">
+          <div class="ic"><svg width="38" height="38" aria-hidden="true"><use href="#chip"/></svg></div>
+          <h3>GeForce RTX 5070 Ti</h3>
+          <p>16 GB. Fine-tuning small models and fast local inference.</p>
+          <p class="price"><span>$749</span><a href="https://buymeagpu.com/start">Set as my goal</a></p>
+        </article>
+      </div>
+      <p class="fine">List prices shown. Your goal uses the price from the latest daily check.</p>
+    </div>
+  </section>
+
+  <section id="steps" aria-labelledby="steps-h">
+    <div class="block tint center">
+      <p class="kick">How it works</p>
+      <h2 id="steps-h">From goal to GPU in 3 steps.</h2>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><h3>Pick a card</h3><p>Sign in with <img src="icons/github.svg" alt="" width="18" height="18"> GitHub and set any card in the catalog as your goal.</p></div>
+        <div class="step"><div class="n">2</div><h3>Share your page</h3><p>Put your link in your README, docs or CLI. Supporters choose $5, $25, $100 or their own amount.</p></div>
+        <div class="step"><div class="n">3</div><h3>Buy the card</h3><p>Money reaches your <img src="icons/stripe.svg" alt="Stripe" width="38" height="16"> account as it arrives. Order the card once it is funded.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="badge" aria-labelledby="badge-h">
+    <div class="block embed">
+      <div>
+        <p class="kick">For your README</p>
+        <h2 id="badge-h">One line in your README.</h2>
+        <p class="lead">The badge shows your card and how much is funded, and links to your page. Every <code>git clone</code> is a chance at your GPU.</p>
+      </div>
+      <div class="term">
+        <div class="term-top"><i></i><i></i><i></i>
+          <div class="tabs" role="tablist" aria-label="Badge format">
+            <button role="tab" aria-selected="true" data-tab="md">Markdown</button>
+            <button role="tab" aria-selected="false" data-tab="html">HTML</button>
+          </div>
+        </div>
+        <pre id="snippet"></pre>
+        <div class="term-foot">
+          <span class="badge"><span><svg width="16" height="16" aria-hidden="true"><use href="#chip"/></svg>buy me a</span><span>GPU</span></span>
+          <button class="copy" id="copy" type="button">Copy</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="center" aria-labelledby="faq-h">
+    <div class="block" style="padding-bottom:20px">
+      <p class="kick">FAQ</p>
+      <h2 id="faq-h">Questions about Buy me a GPU.</h2>
+      <div class="faq">
+        <details><summary>Who holds the money?</summary><p>Stripe pays each contribution into your own account. Buy me a GPU never holds it.</p></details>
+        <details><summary>Which cards can I pick?</summary><p>Any card in the catalog. It comes from retailers' listings, and each price is checked once a day.</p></details>
+        <details><summary>What if the price changes?</summary><p>Your goal follows the daily price check, so supporters always see what the card costs today.</p></details>
+        <details><summary>Why sign in with GitHub?</summary><p>So supporters can see whose page it is and which projects you maintain.</p></details>
+        <details><summary>What does it cost?</summary><p>Starting a GPU goal is free.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="final" aria-labelledby="final-h">
+    <svg width="72" height="72" style="margin-bottom:16px" aria-hidden="true"><use href="#chip"/></svg>
+    <h2 id="final-h">Your next project deserves a GPU.</h2>
+    <p>Free to start. Sign in with GitHub.</p>
+    <a class="pill lg" href="https://buymeagpu.com/start">Start my GPU goal</a>
+  </section>
+
+  <footer>
+    <span>© 2026 Buy me a GPU · Product names are trademarks of their owners.</span>
+    <nav aria-label="Footer"><a href="#how">How it works</a><a href="#catalog">Catalog</a><a href="#faq">FAQ</a><a href="mailto:hello@buymeagpu.example">hello@buymeagpu.example</a></nav>
+  </footer>
+</div>
+
+<dialog class="auth" id="auth" aria-labelledby="auth-h">
+  <button class="x" type="button" id="close-auth" aria-label="Close">&times;</button>
+  <svg width="56" height="56" aria-hidden="true"><use href="#chip"/></svg>
+  <p class="claimed" id="auth-claim" hidden></p>
+  <h2 id="auth-h">Log in or sign up</h2>
+  <p>One account for your GPU goal page.</p>
+  <a class="pill lg gh" id="auth-gh" autofocus href="https://buymeagpu.com/start"><svg width="20" height="20" viewBox="0 0 16 16" fill="#fff" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Continue with GitHub</a>
+  <a class="pill lg gg" id="auth-gg" href="https://buymeagpu.com/start?provider=google"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</a>
+  <p class="or">or</p>
+  <form id="email-form" novalidate>
+    <label for="auth-email">Email</label>
+    <input id="auth-email" type="email" autocomplete="email" inputmode="email" aria-describedby="email-msg">
+    <button class="pill lg" type="submit">Continue with email</button>
+    <p class="msg" id="email-msg" role="status"></p>
+  </form>
+  <small>We'll email you a sign-in link. No password needed. Supporters don't need an account to chip in.</small>
+</dialog>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function openAuth(h){
+    const q = h ? 'handle=' + encodeURIComponent(h) : '';
+    $('auth-claim').hidden = !h;
+    if (h) $('auth-claim').innerHTML = '<svg aria-hidden="true"><use href="#chip"/></svg><span>/</span><b></b>', $('auth-claim').querySelector('b').textContent = h, $('auth-claim').setAttribute('aria-label', 'buymeagpu.com/' + h);
+    $('auth').querySelector(':scope > svg').style.display = h ? 'none' : '';
+    $('auth-h').textContent = h ? 'Sign up to claim it' : 'Log in or sign up';
+    $('auth-gh').href = 'https://buymeagpu.com/start' + (q ? '?' + q : '');
+    $('auth-gg').href = 'https://buymeagpu.com/start?provider=google' + (q ? '&' + q : '');
+    $('auth').showModal();
+  }
+  $('open-auth').addEventListener('click', () => openAuth(''));
+  $('close-auth').addEventListener('click', () => $('auth').close());
+  $('auth').addEventListener('click', e => { if (e.target === $('auth')) $('auth').close(); });
+  $('email-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('auth-email').value.trim(), m = $('email-msg');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { m.className = 'msg bad'; m.textContent = 'Write an email address with an @, like name@example.com.'; $('auth-email').focus(); return; }
+    m.className = 'msg'; m.textContent = 'In the live app, a sign-in link goes to ' + v + '.';
+  });
+  const money = v => '$' + v.toLocaleString('en-US', {maximumFractionDigits: 2});
+
+  // claim your link: send the handle to the sign-up page, or say what is missing
+  const clean = v => v.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30);
+  $('handle').addEventListener('input', e => { e.target.value = clean(e.target.value); $('handle-err').textContent = ''; renderSnippet(); });
+  $('claim').addEventListener('submit', e => {
+    e.preventDefault();
+    const h = clean($('handle').value), out = $('handle-err');
+    if (!h) { out.className = 'err'; out.textContent = 'Write the name you want after buymeagpu.com/, using letters, numbers, - or _.'; $('handle').focus(); return; }
+    out.textContent = '';
+    openAuth(h);
+  });
+
+  // the goal page preview: amount and what it covers
+  const LIST = 1999;
+  let amount = 25;
+  const amts = [...document.querySelectorAll('.amt')];
+  function show(){
+    const pct = amount / LIST * 100;
+    $('covers').textContent = `${money(amount)} covers ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}% of the card`;
+    $('give-btn').textContent = 'Chip in ' + money(amount);
+  }
+  amts.forEach(b => b.addEventListener('click', () => {
+    amount = +b.dataset.v; $('custom').value = '';
+    amts.forEach(x => x.setAttribute('aria-pressed', String(x === b))); show();
+  }));
+  $('custom').addEventListener('input', e => {
+    const v = parseInt(e.target.value.replace(/\D/g, ''), 10);
+    e.target.value = isNaN(v) ? '' : v;
+    if (!isNaN(v) && v > 0) { amount = Math.min(v, LIST); amts.forEach(x => x.setAttribute('aria-pressed', 'false')); show(); }
+  });
+  $('give').addEventListener('submit', e => { e.preventDefault(); $('give-note').textContent = 'On your live page, this button takes supporters to Stripe to pay.'; });
+
+  // README badge snippets with the claimed handle
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const handle = () => clean($('handle').value) || 'yourname';
+  const snippets = {
+    md:   h => `[![Buy me a GPU](https://buymeagpu.com/badge/${h}.svg)](https://buymeagpu.com/${h})`,
+    html: h => `<a href="https://buymeagpu.com/${h}"><img src="https://buymeagpu.com/badge/${h}.svg" alt="Buy me a GPU"></a>`,
+  };
+  let tab = 'md';
+  function renderSnippet(){
+    const h = handle();
+    $('snippet').innerHTML = esc(snippets[tab](h)).split(esc(h)).join(`<span class="g">${esc(h)}</span>`);
+  }
+  document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    renderSnippet();
+  }));
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(snippets[tab](handle())); $('copy').textContent = 'Copied'; }
+    catch { $('copy').textContent = 'Select the line to copy it'; }
+    setTimeout(() => $('copy').textContent = 'Copy', 1800);
+  });
+  renderSnippet(); show();
+</script>
+</body>
+</html>
