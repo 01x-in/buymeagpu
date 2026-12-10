@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { type AccountsRepo, chooseGoal, claimHandle, ensureUser, type GoalRow, type ProfileRow, type UserRow } from "./accounts";
+
+/** In-memory stand-in for the D1 repository, with the same unique rules. */
+function memoryRepo(gpuIds: string[] = ["rtx-5090", "rx-7900-xtx"]): AccountsRepo & { goals: GoalRow[] } {
+  const users = new Map<string, UserRow>();
+  const profiles = new Map<string, ProfileRow>();
+  const goals: GoalRow[] = [];
+  const prices: Record<string, number> = { "rtx-5090": 199_900, "rx-7900-xtx": 99_900 };
+  return {
+    goals,
+    async findUser(id) { return users.get(id) ?? null; },
+    async createUser(row) { users.set(row.id, row); },
+    async findProfileByUser(userId) { return profiles.get(userId) ?? null; },
+    async findProfileByHandle(handle) { return [...profiles.values()].find((p) => p.handle === handle) ?? null; },
+    async createProfile(row) {
+      if ([...profiles.values()].some((p) => p.handle === row.handle)) throw new Error("UNIQUE constraint failed: profiles.handle");
+      profiles.set(row.userId, row);
+    },
+    async findActiveGpu(gpuId) {
+      return gpuIds.includes(gpuId) ? { id: gpuId, currentPriceCents: prices[gpuId] ?? 50_000 } : null;
+    },
+    async findActiveGoal(userId) { return goals.find((g) => g.userId === userId && g.status === "active") ?? null; },
+    async upsertActiveGoal(row) {
+      const i = goals.findIndex((g) => g.userId === row.userId && g.status === "active");
+      if (i >= 0) goals[i] = row; else goals.push(row);
+    },
+  };
+}
+
+const NOW = 1_797_000_000_000;
+let repo: ReturnType<typeof memoryRepo>;
+
+beforeEach(() => {
+  repo = memoryRepo();
+});
+
+describe("ensureUser", () => {
+  it("creates the user once and returns the same row after", async () => {
+    const a = await ensureUser(repo, { id: "user_1", name: "Tina", avatarUrl: null, githubLogin: "tina" }, NOW);
+    const b = await ensureUser(repo, { id: "user_1", name: "Other", avatarUrl: null, githubLogin: null }, NOW + 1);
+    expect(a).toEqual(b);
+    expect(b.name).toBe("Tina");
+  });
+});
+
+describe("claimHandle", () => {
+  beforeEach(async () => {
+    await ensureUser(repo, { id: "user_1", name: "Tina", avatarUrl: null, githubLogin: null }, NOW);
+    await ensureUser(repo, { id: "user_2", name: "Sam", avatarUrl: null, githubLogin: null }, NOW);
+  });
+
+  it("saves a valid, free handle, cleaned and lowercased", async () => {
+    expect(await claimHandle(repo, "user_1", " Tina! ", NOW)).toEqual({ ok: true, handle: "tina" });
+    expect(await repo.findProfileByUser("user_1")).toMatchObject({ handle: "tina" });
+  });
+
+  it("refuses empty, short and reserved handles", async () => {
+    expect(await claimHandle(repo, "user_1", "", NOW)).toEqual({ ok: false, reason: "empty" });
+    expect(await claimHandle(repo, "user_1", "ab", NOW)).toEqual({ ok: false, reason: "too-short" });
+    expect(await claimHandle(repo, "user_1", "dashboard", NOW)).toEqual({ ok: false, reason: "reserved" });
+    expect(await claimHandle(repo, "user_1", "sso-callback", NOW)).toEqual({ ok: false, reason: "reserved" });
+  });
+
+  it("refuses a handle someone else has", async () => {
+    await claimHandle(repo, "user_2", "tina", NOW);
+    expect(await claimHandle(repo, "user_1", "tina", NOW)).toEqual({ ok: false, reason: "taken" });
+  });
+
+  it("says taken when the database's unique rule catches a race", async () => {
+    const racing: AccountsRepo = { ...repo, findProfileByHandle: async () => null };
+    await claimHandle(repo, "user_2", "tina", NOW);
+    expect(await claimHandle(racing, "user_1", "tina", NOW)).toEqual({ ok: false, reason: "taken" });
+  });
+
+  it("refuses a second handle for the same person", async () => {
+    await claimHandle(repo, "user_1", "tina", NOW);
+    expect(await claimHandle(repo, "user_1", "tina2", NOW)).toEqual({ ok: false, reason: "already-has-handle" });
+  });
+
+  it("refuses a user that does not exist", async () => {
+    expect(await claimHandle(repo, "user_x", "tina", NOW)).toEqual({ ok: false, reason: "no-user" });
+  });
+});
+
+describe("chooseGoal", () => {
+  beforeEach(async () => {
+    await ensureUser(repo, { id: "user_1", name: "Tina", avatarUrl: null, githubLogin: null }, NOW);
+  });
+
+  it("needs a handle first", async () => {
+    expect(await chooseGoal(repo, "user_1", "rtx-5090", NOW)).toEqual({ ok: false, reason: "no-handle" });
+  });
+
+  it("sets the goal to the card at today's price", async () => {
+    await claimHandle(repo, "user_1", "tina", NOW);
+    expect(await chooseGoal(repo, "user_1", "rtx-5090", NOW)).toEqual({ ok: true, gpuId: "rtx-5090" });
+    expect(repo.goals).toHaveLength(1);
+    expect(repo.goals[0]).toMatchObject({ userId: "user_1", gpuId: "rtx-5090", targetCents: 199_900, raisedCents: 0, status: "active" });
+  });
+
+  it("changes the card but keeps what was raised", async () => {
+    await claimHandle(repo, "user_1", "tina", NOW);
+    await chooseGoal(repo, "user_1", "rtx-5090", NOW);
+    repo.goals[0] = { ...repo.goals[0]!, raisedCents: 12_400 };
+    await chooseGoal(repo, "user_1", "rx-7900-xtx", NOW + 1);
+    expect(repo.goals).toHaveLength(1);
+    expect(repo.goals[0]).toMatchObject({ gpuId: "rx-7900-xtx", targetCents: 99_900, raisedCents: 12_400 });
+  });
+
+  it("refuses a card that is not in the catalog", async () => {
+    await claimHandle(repo, "user_1", "tina", NOW);
+    expect(await chooseGoal(repo, "user_1", "voodoo-5", NOW)).toEqual({ ok: false, reason: "unknown-gpu" });
+  });
+});

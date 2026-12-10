@@ -203,3 +203,18 @@
     .final .pill{width:100%}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+
+  /* inner pages (catalog, start, dashboard) */
+  .page-h{font-size:clamp(40px,5.4vw,64px);line-height:1.02;letter-spacing:-.04em;font-weight:800;margin-bottom:18px}
+  .card-h{font-size:23px;letter-spacing:-.02em;margin:0}
+  .card .fine{margin-top:0;font-size:14px}
+  .panel{max-width:620px;margin:0 auto;text-align:center}
+  .panel .claim{margin-top:8px}
+  .notice{background:var(--green-t);border:1px solid var(--green-t2);border-radius:18px;padding:16px 20px;margin:0 auto 28px;max-width:620px;font-size:16px}
+  .picked{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0 24px}
+  .picked b{font-size:22px;letter-spacing:-.02em}
+  .gpu-pick{display:grid;gap:10px;max-width:620px;margin:24px auto 0;text-align:left}
+  .gpu-pick button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:56px;padding:0 20px;border:1px solid var(--line);border-radius:16px;background:#fff;font-weight:600;cursor:pointer}
+  .gpu-pick button:hover{border-color:var(--green-text)}
+  .gpu-pick button[aria-pressed="true"]{border-color:var(--green);background:var(--green-t)}
+  .gpu-pick span{font:500 15px var(--mono)}

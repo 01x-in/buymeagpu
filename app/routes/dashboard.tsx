@@ -1,0 +1,103 @@
+import { env } from "cloudflare:workers";
+import { Form, redirect } from "react-router";
+import { z } from "zod";
+import { ChipIcon } from "~/components/chip-icon";
+import { PageShell } from "~/components/page-shell";
+import { getDb } from "~/db/client";
+import { d1AccountsRepo, getDashboardData, listActiveGpus } from "~/db/repo.server";
+import { formatUsd } from "~/lib/goal";
+import { chooseGoal, ensureUser } from "~/server/accounts";
+import { getSignedInPerson } from "~/server/session.server";
+import type { Route } from "./+types/dashboard";
+
+export type PickGpu = { id: string; name: string; vramGb: number; currentPriceCents: number };
+export type CurrentGoal = { gpuId: string; gpuName: string; targetCents: number; raisedCents: number };
+
+export type DashboardProps =
+  | { signedIn: false }
+  | { signedIn: true; handle: string; goal: CurrentGoal | null; gpus: PickGpu[]; preselect: string | null };
+
+export function meta(): Route.MetaDescriptors {
+  return [{ title: "Your GPU goal · Buy me a GPU" }, { name: "robots", content: "noindex" }];
+}
+
+export async function loader({ request }: Route.LoaderArgs): Promise<DashboardProps> {
+  const person = await getSignedInPerson(request);
+  if (!person) return { signedIn: false };
+  const db = getDb(env.DB);
+  await ensureUser(d1AccountsRepo(db), person, Date.now());
+  const data = await getDashboardData(db, person.id);
+  if (!data.handle) throw redirect("/start");
+  const gpus = (await listActiveGpus(db)).map(({ id, name, vramGb, currentPriceCents }) => ({ id, name, vramGb, currentPriceCents }));
+  const preselect = new URL(request.url).searchParams.get("gpu");
+  return { signedIn: true, handle: data.handle, goal: data.goal, gpus, preselect: gpus.some((g) => g.id === preselect) ? preselect : null };
+}
+
+const goalForm = z.object({ gpuId: z.string().min(1).max(64) });
+
+export async function action({ request }: Route.ActionArgs): Promise<Response> {
+  const person = await getSignedInPerson(request);
+  if (!person) throw redirect("/dashboard");
+  const parsed = goalForm.safeParse(Object.fromEntries(await request.formData()));
+  if (parsed.success) await chooseGoal(d1AccountsRepo(getDb(env.DB)), person.id, parsed.data.gpuId, Date.now());
+  return redirect("/dashboard");
+}
+
+function GoalSummary({ goal }: { goal: CurrentGoal }): React.JSX.Element {
+  const pct = goal.targetCents > 0 ? Math.min(100, Math.round((goal.raisedCents / goal.targetCents) * 100)) : 0;
+  return (
+    <div className="widget" style={{ textAlign: "left", margin: "0 auto", maxWidth: 620 }}>
+      <div className="goal">
+        <ChipIcon size={56} />
+        <div><b>{goal.gpuName}</b><small>Your current goal</small></div>
+      </div>
+      <div className="bar" role="img" aria-label={`${pct}% funded`}><i style={{ width: `${pct}%` }} /></div>
+      <p className="raised">
+        <span><strong>{formatUsd(goal.raisedCents)}</strong> of {formatUsd(goal.targetCents)}</span>
+        <span>{pct}% funded</span>
+      </p>
+    </div>
+  );
+}
+
+export function DashboardPage(props: DashboardProps): React.JSX.Element {
+  return (
+    <PageShell>
+      {(openAuth) =>
+        !props.signedIn ? (
+          <section className="center" aria-labelledby="dash-h">
+            <div className="block panel">
+              <ChipIcon size={56} />
+              <h1 id="dash-h" className="page-h">Log in to see your GPU goal</h1>
+              <p className="lead">Your dashboard is where you pick your card and share your page.</p>
+              <button className="pill lg" type="button" onClick={() => openAuth("")}>Log in or sign up</button>
+            </div>
+          </section>
+        ) : (
+          <section className="center" aria-labelledby="dash-h">
+            <div className="block">
+              <p className="kick">Your page: buymeagpu.com/{props.handle}</p>
+              <h1 id="dash-h" className="page-h">Your GPU goal</h1>
+              {props.goal ? <GoalSummary goal={props.goal} /> : <p className="notice">Pick the card you need. You can change it later.</p>}
+              <Form method="post" className="gpu-pick" aria-label="Choose your goal card">
+                {props.gpus.map((gpu) => {
+                  const chosen = (props.preselect ?? props.goal?.gpuId) === gpu.id;
+                  return (
+                    <button key={gpu.id} type="submit" name="gpuId" value={gpu.id} aria-pressed={chosen}>
+                      {gpu.name} · {gpu.vramGb} GB
+                      <span>{formatUsd(gpu.currentPriceCents)}</span>
+                    </button>
+                  );
+                })}
+              </Form>
+            </div>
+          </section>
+        )
+      }
+    </PageShell>
+  );
+}
+
+export default function Dashboard({ loaderData }: Route.ComponentProps): React.JSX.Element {
+  return <DashboardPage {...loaderData} />;
+}

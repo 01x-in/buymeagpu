@@ -7,7 +7,7 @@ const HANDLE_MIN = 3;
 export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "about", "admin", "api", "app", "assets", "badge", "catalog", "dashboard",
   "faq", "healthz", "help", "login", "logout", "og", "privacy", "settings",
-  "signin", "signup", "start", "static", "support", "terms", "www",
+  "signin", "signup", "sso-callback", "start", "static", "support", "terms", "verify", "www",
 ]);
 
 export type HandleCheck =
