@@ -3,16 +3,43 @@ import { describe, expect, it } from "vitest";
 import { Landing, meta } from "./home";
 
 const html = renderToString(<Landing />);
+const text = html
+  .replace(/<!-- -->/g, "")
+  .replace(/<[^>]+>/g, "")
+  .replace(/&#x27;/g, "'")
+  .replace(/&quot;/g, '"')
+  .replace(/&amp;/g, "&");
 
 describe("landing page", () => {
   it("leads with the headline", () => {
     expect(html).toMatch(/Fund your next.*training run/s);
   });
 
+  it("says where the money goes in the tagline", () => {
+    expect(text).toContain("Every contribution goes straight to your Stripe account");
+  });
+
+  it("says anyone can chip in", () => {
+    expect(text).toContain("Anyone can chip in, whether they're friends, followers or strangers!");
+  });
+
+  it("has a labelled people search and a log-in button in the nav", () => {
+    expect(html).toContain('<label for="q" class="sr">Search people</label>');
+    expect(html).toMatch(/<button[^>]*aria-label="Log in or sign up"/);
+  });
+
   it("has the claim-your-link form with a visible label", () => {
     expect(html).toContain('<label for="handle">buymeagpu.com/</label>');
     expect(html).toMatch(/<input[^>]*id="handle"/);
     expect(html).toContain("Start my GPU goal");
+  });
+
+  it("renders the sign-in dialog closed, with GitHub, Google and a labelled email field", () => {
+    expect(html).toMatch(/<dialog[^>]*class="auth"/);
+    expect(html).not.toMatch(/<dialog[^>]*\sopen/);
+    expect(text).toContain("Continue with GitHub");
+    expect(text).toContain("Continue with Google");
+    expect(html).toContain('<label for="auth-email">Email</label>');
   });
 
   it("labels every field in the goal preview", () => {
@@ -22,16 +49,11 @@ describe("landing page", () => {
   });
 
   it("shows what the default $25 covers", () => {
-    expect(html).toContain("$25 covers 1.3% of the card");
+    expect(text).toContain("$25 covers 1.3% of the card");
   });
 
   it("shows the Markdown badge for yourname by default", () => {
-    const text = html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");
     expect(text).toContain("[![Buy me a GPU](https://buymeagpu.com/badge/yourname.svg)](https://buymeagpu.com/yourname)");
-  });
-
-  it("says anyone who backs your work can chip in", () => {
-    expect(html).toContain("Accept GPU money from anyone who backs your work.");
   });
 
   it("has no parody wording left", () => {

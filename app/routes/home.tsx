@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AuthDialog } from "~/components/auth-dialog";
 import { BadgeSnippet } from "~/components/badge-snippet";
 import { ChipIcon, ChipSymbol } from "~/components/chip-icon";
 import { ClaimForm } from "~/components/claim-form";
@@ -38,6 +39,7 @@ const FAQ: ReadonlyArray<{ q: string; a: string }> = [
 
 export function Landing(): React.JSX.Element {
   const [handle, setHandle] = useState("");
+  const [authClaim, setAuthClaim] = useState<string | null>(null);
 
   return (
     <>
@@ -48,15 +50,31 @@ export function Landing(): React.JSX.Element {
         <nav className="top" aria-label="Main">
           <a href="#top" className="logo" id="top"><ChipIcon size={34} />Buy me a GPU</a>
           <div className="links"><a href="#how">How it works</a><a href="#catalog">Catalog</a><a href="#faq">FAQ</a></div>
-          <div className="navr"><a className="pill" href={START_URL}>Start my GPU goal</a></div>
+          <div className="navr">
+            {/* People search arrives with goal pages (milestone 2); the field is in place for the design. */}
+            <form className="search" role="search" onSubmit={(e) => e.preventDefault()}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+              </svg>
+              <label htmlFor="q" className="sr">Search people</label>
+              <input id="q" type="search" placeholder="Search people" autoComplete="off" />
+            </form>
+            <button className="user" type="button" aria-haspopup="dialog" aria-label="Log in or sign up" onClick={() => setAuthClaim("")}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b0b0b" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6" />
+              </svg>
+            </button>
+          </div>
         </nav>
 
         <main id="main">
           <header className="hero">
-            <p className="tagline"><ChipIcon size={22} />Free to start · Sign in with GitHub</p>
+            <p className="tagline"><span className="dollar" aria-hidden="true">💰</span>Every contribution goes straight to your Stripe account</p>
             <h1>Fund your next <em>training run</em></h1>
-            <p className="sub">Accept GPU money from anyone who backs your work. Pick a card, share your page. It's easier than you think.</p>
-            <ClaimForm handle={handle} onHandleChange={setHandle} />
+            <p className="sub">Pick a GPU as your goal and share your page. Anyone can chip in, whether they're friends, followers or strangers!</p>
+            <ClaimForm handle={handle} onHandleChange={setHandle} onClaim={setAuthClaim} />
             <p className="free">It's free and takes less than a minute.</p>
           </header>
         </main>
@@ -151,6 +169,8 @@ export function Landing(): React.JSX.Element {
           </nav>
         </footer>
       </div>
+
+      <AuthDialog claim={authClaim} onClose={() => setAuthClaim(null)} />
     </>
   );
 }
