@@ -7,7 +7,7 @@ import { getDb } from "~/db/client";
 import { d1PaymentsRepo } from "~/db/repo.server";
 import { cleanHandle, formatUsd, SITE_ORIGIN } from "~/lib/goal";
 import { parseChipIn, startCheckout } from "~/server/payments";
-import { readStripeEnv, stripeGateway } from "~/server/stripe.server";
+import { isStripeConfigured, readStripeEnv, stripeGateway } from "~/server/stripe.server";
 import type { Route } from "./+types/goal";
 
 export type GoalPageProps = {
@@ -47,7 +47,7 @@ export async function loader({ params }: Route.LoaderArgs): Promise<GoalPageProp
     gpuName: page.gpuName,
     targetCents: page.targetCents,
     raisedCents: page.raisedCents,
-    acceptingPayments: page.chargesEnabled && page.stripeAccountId !== null,
+    acceptingPayments: page.chargesEnabled && page.stripeAccountId !== null && isStripeConfigured(env),
     error: null,
   };
 }

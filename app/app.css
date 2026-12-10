@@ -218,3 +218,4 @@
   .gpu-pick button:hover{border-color:var(--green-text)}
   .gpu-pick button[aria-pressed="true"]{border-color:var(--green);background:var(--green-t)}
   .gpu-pick span{font:500 15px var(--mono)}
+  .pill:disabled{opacity:.45;cursor:not-allowed;transform:none}

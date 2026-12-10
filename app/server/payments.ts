@@ -3,7 +3,7 @@ import { z } from "zod";
 export const MIN_CHIP_IN_CENTS = 100;
 export const MAX_CHIP_IN_CENTS = 1_000_000;
 
-export type ContributionStatus = "pending" | "succeeded" | "refunded" | "disputed";
+export type ContributionStatus = "pending" | "succeeded" | "failed" | "refunded" | "disputed";
 
 export type ContributionRow = {
   id: string;
@@ -32,21 +32,30 @@ export type GoalPage = {
 
 export type ContributionLookup = { sessionId: string } | { paymentIntentId: string };
 
+export type AccountStatus = { chargesEnabled: boolean; payoutsEnabled: boolean };
+
 export interface PaymentsRepo {
   findGoalPage(handle: string): Promise<GoalPage | null>;
   insertContribution(row: ContributionRow): Promise<void>;
-  /** Sets the status and returns what it was before, or null when no contribution matches. */
-  setContributionStatus(
+  /**
+   * Moves a contribution from one of `from` to `to`, and adds (+1) or subtracts (-1) its amount on the goal,
+   * all in one transaction. Returns null, and changes nothing, when no contribution matches in one of `from`.
+   */
+  transitionContribution(
     where: ContributionLookup,
-    status: ContributionStatus,
-    paymentIntentId?: string,
-  ): Promise<{ goalId: string; amountCents: number; before: ContributionStatus } | null>;
-  addRaised(goalId: string, deltaCents: number): Promise<void>;
-  /** False when the event id was seen before. */
-  recordEvent(id: string, type: string): Promise<boolean>;
-  setChargesEnabled(accountId: string, enabled: boolean): Promise<void>;
+    from: ContributionStatus[],
+    to: ContributionStatus,
+    opts: { paymentIntentId?: string; raisedSign: 1 | -1 | 0 },
+  ): Promise<{ goalId: string; amountCents: number } | null>;
+  /** Saves the payment intent on a contribution that doesn't have one yet. */
+  attachPaymentIntent(sessionId: string, paymentIntentId: string): Promise<void>;
+  hasEvent(id: string): Promise<boolean>;
+  recordEvent(id: string, type: string): Promise<void>;
+  /** Stores the account's status unless a newer one (by Stripe's event time) is already stored. */
+  setAccountStatus(accountId: string, status: AccountStatus, at: number): Promise<void>;
   findStripeAccount(userId: string): Promise<{ userId: string; accountId: string | null; country: string | null } | null>;
-  saveStripeAccount(userId: string, accountId: string, country: string): Promise<void>;
+  /** Saves the account only if the profile has none, and returns the account the profile ends up with. */
+  saveStripeAccountIfNone(userId: string, accountId: string, country: string): Promise<string>;
 }
 
 export type CheckoutSessionParams = {
@@ -61,10 +70,13 @@ export type CheckoutSessionParams = {
 /** The few Stripe calls we make; the real one is app/server/stripe.server.ts. */
 export interface StripeGateway {
   createCheckoutSession(params: CheckoutSessionParams): Promise<{ id: string; url: string }>;
-  createExpressAccount(country: string): Promise<{ id: string }>;
+  /** The same idempotency key returns the same account, so two clicks never make two accounts. */
+  createExpressAccount(country: string, idempotencyKey: string): Promise<{ id: string }>;
   createAccountLink(accountId: string, refreshUrl: string, returnUrl: string): Promise<string>;
   /** ISO codes of the countries where Stripe can open an account. */
   listSupportedCountries(): Promise<string[]>;
+  /** The Checkout Session that created a payment intent on a connected account, if any. */
+  findCheckoutSessionId(accountId: string, paymentIntentId: string): Promise<string | null>;
 }
 
 // ---- chip-in form ----
@@ -146,58 +158,78 @@ export async function startCheckout(
 
 const paymentIntentId = z.union([z.string(), z.object({ id: z.string() })]).transform((v) => (typeof v === "string" ? v : v.id));
 
+const sessionObject = z.object({ id: z.string(), payment_intent: paymentIntentId.nullable(), payment_status: z.string() });
+const base = { id: z.string(), created: z.number(), account: z.string().optional() };
+
 const stripeEventSchema = z.discriminatedUnion("type", [
+  z.object({ ...base, type: z.literal("checkout.session.completed"), data: z.object({ object: sessionObject }) }),
+  z.object({ ...base, type: z.literal("checkout.session.async_payment_succeeded"), data: z.object({ object: sessionObject }) }),
+  z.object({ ...base, type: z.literal("checkout.session.async_payment_failed"), data: z.object({ object: sessionObject }) }),
+  z.object({ ...base, type: z.literal("charge.refunded"), data: z.object({ object: z.object({ payment_intent: paymentIntentId, refunded: z.boolean() }) }) }),
+  z.object({ ...base, type: z.literal("charge.dispute.created"), data: z.object({ object: z.object({ payment_intent: paymentIntentId }) }) }),
   z.object({
-    id: z.string(),
-    type: z.literal("checkout.session.completed"),
-    data: z.object({ object: z.object({ id: z.string(), payment_intent: paymentIntentId.nullable(), payment_status: z.string() }) }),
-  }),
-  z.object({
-    id: z.string(),
-    type: z.literal("charge.refunded"),
-    data: z.object({ object: z.object({ payment_intent: paymentIntentId, refunded: z.boolean() }) }),
-  }),
-  z.object({
-    id: z.string(),
-    type: z.literal("charge.dispute.created"),
-    data: z.object({ object: z.object({ payment_intent: paymentIntentId }) }),
-  }),
-  z.object({
-    id: z.string(),
+    ...base,
     type: z.literal("account.updated"),
-    data: z.object({ object: z.object({ id: z.string(), charges_enabled: z.boolean() }) }),
+    data: z.object({ object: z.object({ id: z.string(), charges_enabled: z.boolean(), payouts_enabled: z.boolean() }) }),
   }),
 ]);
 
+type StripeEvent = z.infer<typeof stripeEventSchema>;
+
 export type EventOutcome = "applied" | "duplicate" | "ignored";
 
-/** Apply one verified Stripe event. Safe to receive the same event, or the same payment, more than once. */
-export async function applyStripeEvent(repo: PaymentsRepo, raw: unknown): Promise<EventOutcome> {
+/**
+ * Apply one verified Stripe event. Every change is conditional on the contribution's current status, so
+ * applying an event twice, or two events for the same payment at once, never counts money twice. The event
+ * id is recorded only after the change succeeds, so a failure leaves it for Stripe's retry.
+ */
+export async function applyStripeEvent(repo: PaymentsRepo, stripe: StripeGateway, raw: unknown): Promise<EventOutcome> {
   const parsed = stripeEventSchema.safeParse(raw);
   if (!parsed.success) return "ignored";
   const event = parsed.data;
-
-  if (event.type === "checkout.session.completed" && event.data.object.payment_status !== "paid") return "ignored";
   if (event.type === "charge.refunded" && !event.data.object.refunded) return "ignored";
-  if (!(await repo.recordEvent(event.id, event.type))) return "duplicate";
+  if (await repo.hasEvent(event.id)) return "duplicate";
+  await apply(repo, stripe, event);
+  await repo.recordEvent(event.id, event.type);
+  return "applied";
+}
 
+async function apply(repo: PaymentsRepo, stripe: StripeGateway, event: StripeEvent): Promise<void> {
   switch (event.type) {
-    case "checkout.session.completed": {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
       const s = event.data.object;
-      const changed = await repo.setContributionStatus({ sessionId: s.id }, "succeeded", s.payment_intent ?? undefined);
-      if (changed?.before === "pending") await repo.addRaised(changed.goalId, changed.amountCents);
-      return "applied";
+      const pi = s.payment_intent ?? undefined;
+      if (s.payment_status !== "paid") {
+        // A delayed payment method: stays pending until async_payment_succeeded or _failed.
+        if (pi) await repo.attachPaymentIntent(s.id, pi);
+        return;
+      }
+      await repo.transitionContribution({ sessionId: s.id }, ["pending"], "succeeded", { paymentIntentId: pi, raisedSign: 1 });
+      return;
     }
+    case "checkout.session.async_payment_failed":
+      await repo.transitionContribution({ sessionId: event.data.object.id }, ["pending"], "failed", { raisedSign: 0 });
+      return;
     case "charge.refunded":
     case "charge.dispute.created": {
-      const status = event.type === "charge.refunded" ? "refunded" : "disputed";
-      const changed = await repo.setContributionStatus({ paymentIntentId: event.data.object.payment_intent }, status);
-      if (changed?.before === "succeeded") await repo.addRaised(changed.goalId, -changed.amountCents);
-      return "applied";
+      const to = event.type === "charge.refunded" ? "refunded" : "disputed";
+      const pi = event.data.object.payment_intent;
+      // Counted already: take it back off the goal.
+      if (await repo.transitionContribution({ paymentIntentId: pi }, ["succeeded"], to, { raisedSign: -1 })) return;
+      // Not confirmed yet (the refund came first): find its session, so the later "paid" event can't count it.
+      if (event.account) {
+        const sessionId = await stripe.findCheckoutSessionId(event.account, pi);
+        if (sessionId) await repo.attachPaymentIntent(sessionId, pi);
+      }
+      await repo.transitionContribution({ paymentIntentId: pi }, ["pending"], to, { raisedSign: 0 });
+      return;
     }
-    case "account.updated":
-      await repo.setChargesEnabled(event.data.object.id, event.data.object.charges_enabled);
-      return "applied";
+    case "account.updated": {
+      const a = event.data.object;
+      await repo.setAccountStatus(a.id, { chargesEnabled: a.charges_enabled, payoutsEnabled: a.payouts_enabled }, event.created);
+      return;
+    }
   }
 }
 
@@ -221,8 +253,8 @@ export async function connectStripe(
     const country = countryInput.trim().toUpperCase();
     const supported = await stripe.listSupportedCountries();
     if (!supported.includes(country)) return { ok: false, reason: "unsupported-country" };
-    accountId = (await stripe.createExpressAccount(country)).id;
-    await repo.saveStripeAccount(userId, accountId, country);
+    const created = await stripe.createExpressAccount(country, `express-account-${userId}`);
+    accountId = await repo.saveStripeAccountIfNone(userId, created.id, country);
   }
 
   const url = await stripe.createAccountLink(accountId, `${origin}/dashboard/stripe/refresh`, `${origin}/dashboard/stripe/return`);

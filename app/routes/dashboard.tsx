@@ -48,7 +48,7 @@ export async function loader({ request }: Route.LoaderArgs): Promise<DashboardPr
     goal: data.goal,
     gpus,
     preselect: gpus.some((g) => g.id === preselect) ? preselect : null,
-    payouts: !data.stripeAccountId ? "none" : data.chargesEnabled ? "on" : "pending",
+    payouts: !data.stripeAccountId ? "none" : data.chargesEnabled && data.payoutsEnabled ? "on" : "pending",
     payoutsError: err === "unsupported-country" || err === "no-profile" ? err : null,
   };
 }

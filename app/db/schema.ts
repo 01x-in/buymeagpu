@@ -31,6 +31,9 @@ export const profiles = sqliteTable("profiles", {
   bio: text("bio"),
   stripeAccountId: text("stripe_account_id").unique(),
   stripeChargesEnabled: integer("stripe_charges_enabled", { mode: "boolean" }).notNull().default(false),
+  stripePayoutsEnabled: integer("stripe_payouts_enabled", { mode: "boolean" }).notNull().default(false),
+  /** Stripe's `created` time of the account.updated event last applied, so older ones are ignored. */
+  stripeStatusAt: integer("stripe_status_at").notNull().default(0),
   country: text("country"),
   createdAt: integer("created_at").notNull(),
 });
@@ -62,7 +65,7 @@ export const contributions = sqliteTable(
     note: text("note"),
     stripeCheckoutSessionId: text("stripe_checkout_session_id").notNull().unique(),
     stripePaymentIntentId: text("stripe_payment_intent_id").unique(),
-    status: text("status", { enum: ["pending", "succeeded", "refunded", "disputed"] }).notNull().default("pending"),
+    status: text("status", { enum: ["pending", "succeeded", "failed", "refunded", "disputed"] }).notNull().default("pending"),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [index("contributions_goal").on(t.goalId)],

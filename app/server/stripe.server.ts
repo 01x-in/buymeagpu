@@ -9,6 +9,11 @@ const stripeEnv = z.object({
 
 export type StripeEnv = z.infer<typeof stripeEnv>;
 
+/** Whether both Stripe secrets are set, without logging; for pages deciding what to show. */
+export function isStripeConfigured(env: unknown): boolean {
+  return stripeEnv.safeParse(env).success;
+}
+
 /** The Stripe secrets from the Worker's environment, or null when they are not set (logged once per call). */
 export function readStripeEnv(env: unknown): StripeEnv | null {
   const parsed = stripeEnv.safeParse(env);
@@ -41,17 +46,20 @@ export function stripeGateway(secretKey: string): StripeGateway {
       if (!session.url) throw new Error("Stripe returned a Checkout Session without a URL");
       return { id: session.id, url: session.url };
     },
-    async createExpressAccount(country) {
-      const account = await stripe.accounts.create({
-        type: "express",
-        country,
-        capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
-      });
+    async createExpressAccount(country, idempotencyKey) {
+      const account = await stripe.accounts.create(
+        { type: "express", country, capabilities: { card_payments: { requested: true }, transfers: { requested: true } } },
+        { idempotencyKey },
+      );
       return { id: account.id };
     },
     async createAccountLink(accountId, refreshUrl, returnUrl) {
       const link = await stripe.accountLinks.create({ account: accountId, refresh_url: refreshUrl, return_url: returnUrl, type: "account_onboarding" });
       return link.url;
+    },
+    async findCheckoutSessionId(accountId, paymentIntentId) {
+      const page = await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 }, { stripeAccount: accountId });
+      return page.data[0]?.id ?? null;
     },
     async listSupportedCountries() {
       const ids: string[] = [];

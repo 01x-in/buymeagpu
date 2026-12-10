@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { AccountsRepo } from "~/server/accounts";
 import type { PaymentsRepo } from "~/server/payments";
 import type { Db } from "./client";
@@ -79,39 +79,46 @@ export function d1PaymentsRepo(db: Db): PaymentsRepo {
     async insertContribution(row) {
       await db.insert(contributions).values(row);
     },
-    async setContributionStatus(where, status, paymentIntentId) {
-      const match =
+    async transitionContribution(where, from, to, opts) {
+      const match = and(
         "sessionId" in where
           ? eq(contributions.stripeCheckoutSessionId, where.sessionId)
-          : eq(contributions.stripePaymentIntentId, where.paymentIntentId);
-      const row = await db
-        .select({ goalId: contributions.goalId, amountCents: contributions.amountCents, before: contributions.status })
-        .from(contributions)
+          : eq(contributions.stripePaymentIntentId, where.paymentIntentId),
+        inArray(contributions.status, from),
+      );
+      const update = db
+        .update(contributions)
+        .set(opts.paymentIntentId ? { status: to, stripePaymentIntentId: opts.paymentIntentId } : { status: to })
         .where(match)
-        .get();
-      if (!row) return null;
+        .returning({ goalId: contributions.goalId, amountCents: contributions.amountCents });
+      if (opts.raisedSign === 0) return (await update)[0] ?? null;
+      // One batch is one transaction in D1: the goal moves only if the contribution matched, and both commit together.
+      const goal = db
+        .update(goals)
+        .set({
+          raisedCents: sql`max(0, ${goals.raisedCents} + ${opts.raisedSign} * (select ${contributions.amountCents} from ${contributions} where ${match}))`,
+        })
+        .where(sql`${goals.id} = (select ${contributions.goalId} from ${contributions} where ${match})`);
+      const [, rows] = await db.batch([goal, update]);
+      return rows[0] ?? null;
+    },
+    async attachPaymentIntent(sessionId, paymentIntentId) {
       await db
         .update(contributions)
-        .set(paymentIntentId ? { status, stripePaymentIntentId: paymentIntentId } : { status })
-        .where(match);
-      return row;
+        .set({ stripePaymentIntentId: paymentIntentId })
+        .where(and(eq(contributions.stripeCheckoutSessionId, sessionId), isNull(contributions.stripePaymentIntentId)));
     },
-    async addRaised(goalId, deltaCents) {
-      await db
-        .update(goals)
-        .set({ raisedCents: sql`max(0, ${goals.raisedCents} + ${deltaCents})` })
-        .where(eq(goals.id, goalId));
+    async hasEvent(id) {
+      return (await db.select({ id: webhookEvents.id }).from(webhookEvents).where(eq(webhookEvents.id, id)).get()) !== undefined;
     },
     async recordEvent(id, type) {
-      const inserted = await db
-        .insert(webhookEvents)
-        .values({ id, type, receivedAt: Date.now() })
-        .onConflictDoNothing()
-        .returning({ id: webhookEvents.id });
-      return inserted.length > 0;
+      await db.insert(webhookEvents).values({ id, type, receivedAt: Date.now() }).onConflictDoNothing();
     },
-    async setChargesEnabled(accountId, enabled) {
-      await db.update(profiles).set({ stripeChargesEnabled: enabled }).where(eq(profiles.stripeAccountId, accountId));
+    async setAccountStatus(accountId, status, at) {
+      await db
+        .update(profiles)
+        .set({ stripeChargesEnabled: status.chargesEnabled, stripePayoutsEnabled: status.payoutsEnabled, stripeStatusAt: at })
+        .where(and(eq(profiles.stripeAccountId, accountId), lte(profiles.stripeStatusAt, at)));
     },
     async findStripeAccount(userId) {
       return (
@@ -122,8 +129,13 @@ export function d1PaymentsRepo(db: Db): PaymentsRepo {
           .get()) ?? null
       );
     },
-    async saveStripeAccount(userId, accountId, country) {
-      await db.update(profiles).set({ stripeAccountId: accountId, country }).where(eq(profiles.userId, userId));
+    async saveStripeAccountIfNone(userId, accountId, country) {
+      await db
+        .update(profiles)
+        .set({ stripeAccountId: accountId, country })
+        .where(and(eq(profiles.userId, userId), isNull(profiles.stripeAccountId)));
+      const row = await db.select({ accountId: profiles.stripeAccountId }).from(profiles).where(eq(profiles.userId, userId)).get();
+      return row?.accountId ?? accountId;
     },
   };
 }
@@ -137,12 +149,18 @@ export type DashboardData = {
   handle: string | null;
   stripeAccountId: string | null;
   chargesEnabled: boolean;
+  payoutsEnabled: boolean;
   goal: { gpuId: string; gpuName: string; targetCents: number; raisedCents: number } | null;
 };
 
 export async function getDashboardData(db: Db, userId: string): Promise<DashboardData> {
   const profile = await db
-    .select({ handle: profiles.handle, stripeAccountId: profiles.stripeAccountId, chargesEnabled: profiles.stripeChargesEnabled })
+    .select({
+      handle: profiles.handle,
+      stripeAccountId: profiles.stripeAccountId,
+      chargesEnabled: profiles.stripeChargesEnabled,
+      payoutsEnabled: profiles.stripePayoutsEnabled,
+    })
     .from(profiles)
     .where(eq(profiles.userId, userId))
     .get();
@@ -156,6 +174,7 @@ export async function getDashboardData(db: Db, userId: string): Promise<Dashboar
     handle: profile?.handle ?? null,
     stripeAccountId: profile?.stripeAccountId ?? null,
     chargesEnabled: profile?.chargesEnabled ?? false,
+    payoutsEnabled: profile?.payoutsEnabled ?? false,
     goal: goal ?? null,
   };
 }

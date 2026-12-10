@@ -3,7 +3,7 @@ import { getDb } from "~/db/client";
 import { d1PaymentsRepo } from "~/db/repo.server";
 import { problem } from "~/lib/problem";
 import { applyStripeEvent } from "~/server/payments";
-import { readStripeEnv, verifyStripeEvent } from "~/server/stripe.server";
+import { readStripeEnv, stripeGateway, verifyStripeEvent } from "~/server/stripe.server";
 import { handleStripeWebhook } from "~/server/webhook";
 import type { Route } from "./+types/api.stripe.webhook";
 
@@ -14,7 +14,7 @@ export async function action({ request }: Route.ActionArgs): Promise<Response> {
   const repo = d1PaymentsRepo(getDb(env.DB));
   return handleStripeWebhook(await request.text(), request.headers.get("stripe-signature"), {
     verify: (body, signature) => verifyStripeEvent(keys.STRIPE_SECRET_KEY, keys.STRIPE_WEBHOOK_SECRET, body, signature),
-    apply: (event) => applyStripeEvent(repo, event),
+    apply: (event) => applyStripeEvent(repo, stripeGateway(keys.STRIPE_SECRET_KEY), event),
   });
 }
 

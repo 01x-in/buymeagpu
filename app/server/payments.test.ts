@@ -3,6 +3,7 @@ import {
   applyStripeEvent,
   connectStripe,
   type ContributionRow,
+  type ContributionStatus,
   type GoalPage,
   parseChipIn,
   type PaymentsRepo,
@@ -13,14 +14,17 @@ import {
 const ORIGIN = "https://buymeagpu.com";
 const NOW = 1_797_000_000_000;
 
+type Account = { accountId: string | null; country: string | null; charges: boolean; payouts: boolean; statusAt: number };
+
 type Memory = PaymentsRepo & {
   page: GoalPage;
   contributions: ContributionRow[];
   events: Set<string>;
-  accounts: Map<string, boolean>;
-  profileAccount: { userId: string; accountId: string | null; country: string | null };
+  account: Account;
+  failNextTransition: boolean;
 };
 
+/** In-memory stand-in with the same rules as D1: transitions are conditional and all-or-nothing. */
 function memoryRepo(): Memory {
   const m: Memory = {
     page: {
@@ -35,40 +39,61 @@ function memoryRepo(): Memory {
     },
     contributions: [],
     events: new Set(),
-    accounts: new Map(),
-    profileAccount: { userId: "user_1", accountId: null, country: null },
+    account: { accountId: null, country: null, charges: false, payouts: false, statusAt: 0 },
+    failNextTransition: false,
     async findGoalPage(handle) { return handle === m.page.handle ? m.page : null; },
     async insertContribution(row) { m.contributions.push(row); },
-    async setContributionStatus(where, status, paymentIntentId) {
+    async transitionContribution(where, from, to, opts) {
+      if (m.failNextTransition) { m.failNextTransition = false; throw new Error("D1 unavailable"); }
       const c = m.contributions.find((x) => ("sessionId" in where ? x.stripeCheckoutSessionId === where.sessionId : x.stripePaymentIntentId === where.paymentIntentId));
-      if (!c) return null;
-      const before = c.status;
-      c.status = status;
-      if (paymentIntentId) c.stripePaymentIntentId = paymentIntentId;
-      return { goalId: c.goalId, amountCents: c.amountCents, before };
+      if (!c || !from.includes(c.status)) return null;
+      c.status = to;
+      if (opts.paymentIntentId) c.stripePaymentIntentId = opts.paymentIntentId;
+      if (opts.raisedSign !== 0 && c.goalId === m.page.goalId) {
+        m.page = { ...m.page, raisedCents: Math.max(0, m.page.raisedCents + opts.raisedSign * c.amountCents) };
+      }
+      return { goalId: c.goalId, amountCents: c.amountCents };
     },
-    async addRaised(goalId, deltaCents) { if (goalId === m.page.goalId) m.page = { ...m.page, raisedCents: m.page.raisedCents + deltaCents }; },
-    async recordEvent(id) { if (m.events.has(id)) return false; m.events.add(id); return true; },
-    async setChargesEnabled(accountId, enabled) { m.accounts.set(accountId, enabled); },
-    async findStripeAccount(userId) { return userId === m.profileAccount.userId ? m.profileAccount : null; },
-    async saveStripeAccount(userId, accountId, country) { m.profileAccount = { userId, accountId, country }; },
+    async attachPaymentIntent(sessionId, paymentIntentId) {
+      const c = m.contributions.find((x) => x.stripeCheckoutSessionId === sessionId);
+      if (c && !c.stripePaymentIntentId) c.stripePaymentIntentId = paymentIntentId;
+    },
+    async hasEvent(id) { return m.events.has(id); },
+    async recordEvent(id) { m.events.add(id); },
+    async setAccountStatus(accountId, status, at) {
+      if (m.page.stripeAccountId !== accountId || at < m.account.statusAt) return;
+      m.account = { ...m.account, charges: status.chargesEnabled, payouts: status.payoutsEnabled, statusAt: at };
+      m.page = { ...m.page, chargesEnabled: status.chargesEnabled };
+    },
+    async findStripeAccount(userId) {
+      return userId === "user_1" ? { userId, accountId: m.account.accountId, country: m.account.country } : null;
+    },
+    async saveStripeAccountIfNone(_userId, accountId, country) {
+      if (!m.account.accountId) m.account = { ...m.account, accountId, country };
+      return m.account.accountId ?? accountId;
+    },
   };
   return m;
 }
 
-function fakeStripe(): StripeGateway & { sessions: unknown[]; created: string[] } {
+function fakeStripe(): StripeGateway & { sessions: unknown[]; created: Array<{ country: string; key: string }>; sessionForPi: Record<string, string> } {
   const f = {
     sessions: [] as unknown[],
-    created: [] as string[],
+    created: [] as Array<{ country: string; key: string }>,
+    sessionForPi: {} as Record<string, string>,
     async createCheckoutSession(params: Parameters<StripeGateway["createCheckoutSession"]>[0]) {
       f.sessions.push(params);
       return { id: `cs_${f.sessions.length}`, url: `https://checkout.stripe.com/c/pay/cs_${f.sessions.length}` };
     },
-    async createExpressAccount(country: string) { f.created.push(country); return { id: "acct_new" }; },
+    async createExpressAccount(country: string, idempotencyKey: string) {
+      f.created.push({ country, key: idempotencyKey });
+      return { id: "acct_new" };
+    },
     async createAccountLink(accountId: string, refreshUrl: string, returnUrl: string) {
       return `https://connect.stripe.com/setup/e/${accountId}?r=${encodeURIComponent(refreshUrl)}&ok=${encodeURIComponent(returnUrl)}`;
     },
     async listSupportedCountries() { return ["US", "GB", "DE"]; },
+    async findCheckoutSessionId(_accountId: string, paymentIntentId: string) { return f.sessionForPi[paymentIntentId] ?? null; },
   };
   return f;
 }
@@ -95,7 +120,7 @@ describe("parseChipIn", () => {
   it("refuses amounts under $1, over $10,000 or not whole dollars", () => {
     expect(parseChipIn({ handle: "tina", amount: "0" })).toEqual({ ok: false, field: "amount" });
     expect(parseChipIn({ handle: "tina", amount: "10001" })).toEqual({ ok: false, field: "amount" });
-    expect(parseChipIn({ handle: "tina", amount: "2.50" })).toEqual({ ok: false, field: "amount" });
+    expect(parseChipIn({ handle: "tina", amount: "12.50" })).toEqual({ ok: false, field: "amount" });
     expect(parseChipIn({ handle: "tina", amount: "lots" })).toEqual({ ok: false, field: "amount" });
   });
 
@@ -138,89 +163,136 @@ describe("startCheckout", () => {
 });
 
 describe("applyStripeEvent", () => {
-  async function paidFor(amountCents: number): Promise<void> {
+  async function checkout(amountCents: number): Promise<void> {
     await startCheckout(repo, stripe, { handle: "tina", amountCents, supporterName: null, note: null }, ORIGIN, NOW);
   }
 
-  const completed = (id: string, sessionId: string, paymentStatus = "paid") => ({
+  const session = (type: string, id: string, sessionId: string, paymentStatus = "paid") => ({
     id,
-    type: "checkout.session.completed",
+    type,
+    account: "acct_1",
+    created: 100,
     data: { object: { id: sessionId, payment_intent: "pi_1", payment_status: paymentStatus } },
   });
+  const completed = (id: string, sessionId: string, paymentStatus = "paid") => session("checkout.session.completed", id, sessionId, paymentStatus);
+  const refunded = (id: string) => ({ id, type: "charge.refunded", account: "acct_1", created: 200, data: { object: { payment_intent: "pi_1", refunded: true } } });
+  const disputed = (id: string) => ({ id, type: "charge.dispute.created", account: "acct_1", created: 200, data: { object: { payment_intent: "pi_1" } } });
+  const status = (s: ContributionStatus) => repo.contributions[0]?.status === s;
 
   it("marks a paid session succeeded and adds it to the goal", async () => {
-    await paidFor(2_500);
-    expect(await applyStripeEvent(repo, completed("evt_1", "cs_1"))).toBe("applied");
+    await checkout(2_500);
+    expect(await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1"))).toBe("applied");
     expect(repo.contributions[0]).toMatchObject({ status: "succeeded", stripePaymentIntentId: "pi_1" });
     expect(repo.page.raisedCents).toBe(2_500);
   });
 
   it("handles each event once", async () => {
-    await paidFor(2_500);
-    await applyStripeEvent(repo, completed("evt_1", "cs_1"));
-    expect(await applyStripeEvent(repo, completed("evt_1", "cs_1"))).toBe("duplicate");
+    await checkout(2_500);
+    await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1"));
+    expect(await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1"))).toBe("duplicate");
     expect(repo.page.raisedCents).toBe(2_500);
   });
 
-  it("does not count a session twice even under a new event id", async () => {
-    await paidFor(2_500);
-    await applyStripeEvent(repo, completed("evt_1", "cs_1"));
-    await applyStripeEvent(repo, completed("evt_2", "cs_1"));
+  it("never counts a payment twice, even under two event ids at once", async () => {
+    await checkout(2_500);
+    await Promise.all([applyStripeEvent(repo, stripe, completed("evt_1", "cs_1")), applyStripeEvent(repo, stripe, completed("evt_2", "cs_1"))]);
     expect(repo.page.raisedCents).toBe(2_500);
   });
 
-  it("ignores a session that is not paid yet", async () => {
-    await paidFor(2_500);
-    expect(await applyStripeEvent(repo, completed("evt_1", "cs_1", "unpaid"))).toBe("ignored");
+  it("does not record the event when applying it fails, so Stripe's retry still counts", async () => {
+    await checkout(2_500);
+    repo.failNextTransition = true;
+    await expect(applyStripeEvent(repo, stripe, completed("evt_1", "cs_1"))).rejects.toThrow();
+    expect(repo.events.has("evt_1")).toBe(false);
+    expect(await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1"))).toBe("applied");
+    expect(repo.page.raisedCents).toBe(2_500);
+  });
+
+  it("keeps an unpaid session pending and counts it when the delayed payment succeeds", async () => {
+    await checkout(2_500);
+    expect(await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1", "unpaid"))).toBe("applied");
+    expect(status("pending")).toBe(true);
+    expect(repo.contributions[0]?.stripePaymentIntentId).toBe("pi_1");
+    expect(await applyStripeEvent(repo, stripe, session("checkout.session.async_payment_succeeded", "evt_2", "cs_1"))).toBe("applied");
+    expect(status("succeeded")).toBe(true);
+    expect(repo.page.raisedCents).toBe(2_500);
+  });
+
+  it("marks a delayed payment that fails, without counting it", async () => {
+    await checkout(2_500);
+    await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1", "unpaid"));
+    expect(await applyStripeEvent(repo, stripe, session("checkout.session.async_payment_failed", "evt_2", "cs_1"))).toBe("applied");
+    expect(status("failed")).toBe(true);
     expect(repo.page.raisedCents).toBe(0);
   });
 
   it("takes a full refund back off the goal", async () => {
-    await paidFor(2_500);
-    await applyStripeEvent(repo, completed("evt_1", "cs_1"));
-    const refund = { id: "evt_2", type: "charge.refunded", data: { object: { payment_intent: "pi_1", refunded: true } } };
-    expect(await applyStripeEvent(repo, refund)).toBe("applied");
-    expect(repo.contributions[0]?.status).toBe("refunded");
+    await checkout(2_500);
+    await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1"));
+    expect(await applyStripeEvent(repo, stripe, refunded("evt_2"))).toBe("applied");
+    expect(status("refunded")).toBe(true);
     expect(repo.page.raisedCents).toBe(0);
   });
 
   it("takes a disputed payment off the goal", async () => {
-    await paidFor(2_500);
-    await applyStripeEvent(repo, completed("evt_1", "cs_1"));
-    const dispute = { id: "evt_3", type: "charge.dispute.created", data: { object: { payment_intent: "pi_1" } } };
-    expect(await applyStripeEvent(repo, dispute)).toBe("applied");
-    expect(repo.contributions[0]?.status).toBe("disputed");
+    await checkout(2_500);
+    await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1"));
+    expect(await applyStripeEvent(repo, stripe, disputed("evt_3"))).toBe("applied");
+    expect(status("disputed")).toBe(true);
     expect(repo.page.raisedCents).toBe(0);
   });
 
-  it("stores whether a connected account can take payments", async () => {
-    const updated = { id: "evt_4", type: "account.updated", data: { object: { id: "acct_1", charges_enabled: true } } };
-    expect(await applyStripeEvent(repo, updated)).toBe("applied");
-    expect(repo.accounts.get("acct_1")).toBe(true);
+  it("keeps a refund that arrives before the payment was confirmed", async () => {
+    await checkout(2_500);
+    stripe.sessionForPi = { pi_1: "cs_1" };
+    expect(await applyStripeEvent(repo, stripe, refunded("evt_2"))).toBe("applied");
+    expect(status("refunded")).toBe(true);
+    expect(await applyStripeEvent(repo, stripe, completed("evt_1", "cs_1"))).toBe("applied");
+    expect(status("refunded")).toBe(true);
+    expect(repo.page.raisedCents).toBe(0);
+  });
+
+  it("stores whether a connected account can take payments and pay out", async () => {
+    const updated = { id: "evt_4", type: "account.updated", account: "acct_1", created: 300, data: { object: { id: "acct_1", charges_enabled: true, payouts_enabled: false } } };
+    expect(await applyStripeEvent(repo, stripe, updated)).toBe("applied");
+    expect(repo.account).toMatchObject({ charges: true, payouts: false, statusAt: 300 });
+  });
+
+  it("ignores an account update older than the one already stored", async () => {
+    const newer = { id: "evt_5", type: "account.updated", account: "acct_1", created: 500, data: { object: { id: "acct_1", charges_enabled: false, payouts_enabled: false } } };
+    const older = { id: "evt_6", type: "account.updated", account: "acct_1", created: 400, data: { object: { id: "acct_1", charges_enabled: true, payouts_enabled: true } } };
+    await applyStripeEvent(repo, stripe, newer);
+    await applyStripeEvent(repo, stripe, older);
+    expect(repo.account).toMatchObject({ charges: false, payouts: false, statusAt: 500 });
   });
 
   it("ignores event types it doesn't handle, and malformed ones", async () => {
-    expect(await applyStripeEvent(repo, { id: "evt_5", type: "customer.created", data: { object: {} } })).toBe("ignored");
-    expect(await applyStripeEvent(repo, { nonsense: true })).toBe("ignored");
+    expect(await applyStripeEvent(repo, stripe, { id: "evt_7", type: "customer.created", created: 1, data: { object: {} } })).toBe("ignored");
+    expect(await applyStripeEvent(repo, stripe, { nonsense: true })).toBe("ignored");
   });
 });
 
 describe("connectStripe", () => {
-  it("creates an Express account in a supported country and returns the onboarding link", async () => {
+  it("creates an Express account in a supported country, once per person, and returns the onboarding link", async () => {
     const result = await connectStripe(repo, stripe, "user_1", "gb", ORIGIN);
-    expect(stripe.created).toEqual(["GB"]);
-    expect(repo.profileAccount).toEqual({ userId: "user_1", accountId: "acct_new", country: "GB" });
+    expect(stripe.created).toEqual([{ country: "GB", key: "express-account-user_1" }]);
+    expect(repo.account).toMatchObject({ accountId: "acct_new", country: "GB" });
     expect(result).toEqual({
       ok: true,
       url: "https://connect.stripe.com/setup/e/acct_new?r=https%3A%2F%2Fbuymeagpu.com%2Fdashboard%2Fstripe%2Frefresh&ok=https%3A%2F%2Fbuymeagpu.com%2Fdashboard%2Fstripe%2Freturn",
     });
   });
 
+  it("links to the account that was saved first when two requests race", async () => {
+    repo.saveStripeAccountIfNone = async () => "acct_first";
+    const result = await connectStripe(repo, stripe, "user_1", "US", ORIGIN);
+    expect(result.ok && result.url).toContain("acct_first");
+  });
+
   it("reuses the account it already made", async () => {
-    repo.profileAccount = { userId: "user_1", accountId: "acct_old", country: "US" };
+    repo.account = { ...repo.account, accountId: "acct_old", country: "US" };
     const result = await connectStripe(repo, stripe, "user_1", "US", ORIGIN);
     expect(stripe.created).toEqual([]);
-    expect(result).toMatchObject({ ok: true });
     expect(result.ok && result.url).toContain("acct_old");
   });
 
