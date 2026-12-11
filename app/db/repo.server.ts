@@ -314,9 +314,14 @@ export function d1IdentityRepo(db: Db): IdentityRepo {
       return redirect?.userId ?? null;
     },
     async moveHandle(userId, from, to, redirectUntil, now) {
-      // 1. Move the link only while no other user's unexpired redirect holds it; the unique index on
+      // 1. Reserve the old link first: from here on claiming it is refused (isRedirecting), so it is never free.
+      await db
+        .insert(handleRedirects)
+        .values({ oldHandle: from, userId, expiresAt: redirectUntil })
+        .onConflictDoUpdate({ target: handleRedirects.oldHandle, set: { userId, expiresAt: redirectUntil } });
+      // 2. Move the link only while no other user's unexpired redirect holds it; the unique index on
       //    profiles.handle refuses a link another profile has.
-      let moved: Array<{ userId: string }>;
+      let moved: Array<{ userId: string }> = [];
       try {
         moved = await db
           .update(profiles)
@@ -334,19 +339,17 @@ export function d1IdentityRepo(db: Db): IdentityRepo {
           )
           .returning({ userId: profiles.userId });
       } catch (err) {
-        if (err instanceof Error && /UNIQUE/i.test(err.message)) return false;
-        throw err;
+        if (!(err instanceof Error && /UNIQUE/i.test(err.message))) throw err;
       }
-      if (moved.length === 0) return false;
-      // 2. One redirect per owner: drop their earlier ones and an expired one on the new link, then point the
-      //    old link here. Step 1 guarantees no other owner's live redirect is on `to`.
-      await db.batch([
-        db.delete(handleRedirects).where(or(eq(handleRedirects.userId, userId), and(eq(handleRedirects.oldHandle, to), lte(handleRedirects.expiresAt, now)))),
-        db
-          .insert(handleRedirects)
-          .values({ oldHandle: from, userId, expiresAt: redirectUntil })
-          .onConflictDoUpdate({ target: handleRedirects.oldHandle, set: { userId, expiresAt: redirectUntil } }),
-      ]);
+      if (moved.length === 0) {
+        // The move did not happen: give the old link back by removing the reservation made in step 1.
+        await db.delete(handleRedirects).where(and(eq(handleRedirects.oldHandle, from), eq(handleRedirects.userId, userId), eq(handleRedirects.expiresAt, redirectUntil)));
+        return false;
+      }
+      // 3. One redirect per owner: drop their earlier ones, and an expired one left on the new link.
+      await db
+        .delete(handleRedirects)
+        .where(or(and(eq(handleRedirects.userId, userId), ne(handleRedirects.oldHandle, from)), and(eq(handleRedirects.oldHandle, to), lte(handleRedirects.expiresAt, now))));
       return true;
     },
     async lastHandleChange(userId) {
