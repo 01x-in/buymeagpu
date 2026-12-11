@@ -54,9 +54,10 @@ export async function loader({ params }: Route.LoaderArgs): Promise<GoalPageData
   const db = getDb(env.DB);
   const raw = await getProfileView(db, handle);
   if (!raw) {
-    // A page link that changed in the last 90 days still leads to its owner.
+    // A page link that changed in the last 90 days still leads to its owner, with a temporary redirect.
     const moved = await findHandleRedirect(db, handle, Date.now());
-    if (moved) throw redirect(`/${moved}`, 301);
+    // Temporary and uncached: the old link stops redirecting after 90 days and may then belong to someone else.
+    if (moved) throw redirect(`/${moved}`, { status: 302, headers: { "Cache-Control": "no-store" } });
     throw data("Not found", { status: 404 });
   }
   return {

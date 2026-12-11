@@ -20,6 +20,8 @@ export interface AccountsRepo {
   createUser(row: UserRow): Promise<void>;
   findProfileByUser(userId: string): Promise<ProfileRow | null>;
   findProfileByHandle(handle: string): Promise<ProfileRow | null>;
+  /** An old page link that still redirects to its owner's new one cannot be claimed until it expires. */
+  isRedirecting(handle: string, now: number): Promise<boolean>;
   /** Must throw when the handle is already taken (the database's unique rule). */
   createProfile(row: ProfileRow): Promise<void>;
   findActiveGpu(gpuId: string): Promise<ActiveGpu | null>;
@@ -50,6 +52,7 @@ export async function claimHandle(repo: AccountsRepo, userId: string, input: str
   if (!(await repo.findUser(userId))) return { ok: false, reason: "no-user" };
   if (await repo.findProfileByUser(userId)) return { ok: false, reason: "already-has-handle" };
   if (await repo.findProfileByHandle(check.handle)) return { ok: false, reason: "taken" };
+  if (await repo.isRedirecting(check.handle, now)) return { ok: false, reason: "taken" };
   try {
     await repo.createProfile({ userId, handle: check.handle, createdAt: now });
   } catch (err) {

@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, max, ne, notExists, or, sql } from "drizzle-orm";
 import type { AccountsRepo } from "~/server/accounts";
 import type { PaymentsRepo } from "~/server/payments";
 import type { PricesRepo } from "~/server/prices";
-import type { IdentityRepo } from "~/server/profile-editor";
+import { HANDLE_REDIRECT_MS, type IdentityRepo, type NotesRepo } from "~/server/profile-editor";
 import type { ProfilePagesRepo } from "~/server/profile-pages";
 import type { ProfileViewRaw } from "~/server/profile-view";
 import type { Db } from "./client";
@@ -36,6 +36,14 @@ export function d1AccountsRepo(db: Db): AccountsRepo {
     },
     async createProfile(row) {
       await db.insert(profiles).values(row);
+    },
+    async isRedirecting(handle, now) {
+      const row = await db
+        .select({ h: handleRedirects.oldHandle })
+        .from(handleRedirects)
+        .where(and(eq(handleRedirects.oldHandle, handle), gt(handleRedirects.expiresAt, now)))
+        .get();
+      return row !== undefined;
     },
     async findActiveGpu(gpuId) {
       return (
@@ -305,22 +313,45 @@ export function d1IdentityRepo(db: Db): IdentityRepo {
         .get();
       return redirect?.userId ?? null;
     },
-    async moveHandle(userId, from, to, redirectUntil) {
-      // One batch is one transaction in D1: the link moves and the old one starts redirecting together.
+    async moveHandle(userId, from, to, redirectUntil, now) {
+      // 1. Move the link only while no other user's unexpired redirect holds it; the unique index on
+      //    profiles.handle refuses a link another profile has.
+      let moved: Array<{ userId: string }>;
       try {
-        await db.batch([
-          db.delete(handleRedirects).where(eq(handleRedirects.oldHandle, to)),
-          db.update(profiles).set({ handle: to }).where(eq(profiles.userId, userId)),
-          db
-            .insert(handleRedirects)
-            .values({ oldHandle: from, userId, expiresAt: redirectUntil })
-            .onConflictDoUpdate({ target: handleRedirects.oldHandle, set: { userId, expiresAt: redirectUntil } }),
-        ]);
-        return true;
+        moved = await db
+          .update(profiles)
+          .set({ handle: to })
+          .where(
+            and(
+              eq(profiles.userId, userId),
+              notExists(
+                db
+                  .select({ h: handleRedirects.oldHandle })
+                  .from(handleRedirects)
+                  .where(and(eq(handleRedirects.oldHandle, to), ne(handleRedirects.userId, userId), gt(handleRedirects.expiresAt, now))),
+              ),
+            ),
+          )
+          .returning({ userId: profiles.userId });
       } catch (err) {
         if (err instanceof Error && /UNIQUE/i.test(err.message)) return false;
         throw err;
       }
+      if (moved.length === 0) return false;
+      // 2. One redirect per owner: drop their earlier ones and an expired one on the new link, then point the
+      //    old link here. Step 1 guarantees no other owner's live redirect is on `to`.
+      await db.batch([
+        db.delete(handleRedirects).where(or(eq(handleRedirects.userId, userId), and(eq(handleRedirects.oldHandle, to), lte(handleRedirects.expiresAt, now)))),
+        db
+          .insert(handleRedirects)
+          .values({ oldHandle: from, userId, expiresAt: redirectUntil })
+          .onConflictDoUpdate({ target: handleRedirects.oldHandle, set: { userId, expiresAt: redirectUntil } }),
+      ]);
+      return true;
+    },
+    async lastHandleChange(userId) {
+      const row = await db.select({ until: max(handleRedirects.expiresAt) }).from(handleRedirects).where(eq(handleRedirects.userId, userId)).get();
+      return row?.until == null ? null : row.until - HANDLE_REDIRECT_MS;
     },
   };
 }
@@ -334,4 +365,31 @@ export async function findHandleRedirect(db: Db, oldHandle: string, now: number)
     .where(and(eq(handleRedirects.oldHandle, oldHandle), gt(handleRedirects.expiresAt, now)))
     .get();
   return row?.handle ?? null;
+}
+
+export function d1NotesRepo(db: Db): NotesRepo {
+  return {
+    async setHidden(userId, contributionId, hidden) {
+      // Only a chip-in to one of the owner's own goals changes; anything else matches no row.
+      const updated = await db
+        .update(contributions)
+        .set({ noteHidden: hidden })
+        .where(and(eq(contributions.id, contributionId), inArray(contributions.goalId, db.select({ id: goals.id }).from(goals).where(eq(goals.userId, userId)))))
+        .returning({ id: contributions.id });
+      return updated.length > 0;
+    },
+  };
+}
+
+export type OwnerChipIn = { id: string; name: string | null; note: string | null; noteHidden: boolean; amountCents: number; createdAt: number };
+
+/** The latest paid chip-ins to any of the owner's goals, for the editor's supporters list. */
+export async function listOwnerChipIns(db: Db, userId: string, limit = 20): Promise<OwnerChipIn[]> {
+  return db
+    .select({ id: contributions.id, name: contributions.supporterName, note: contributions.note, noteHidden: contributions.noteHidden, amountCents: contributions.amountCents, createdAt: contributions.createdAt })
+    .from(contributions)
+    .innerJoin(goals, eq(goals.id, contributions.goalId))
+    .where(and(eq(goals.userId, userId), eq(contributions.status, "succeeded")))
+    .orderBy(desc(contributions.createdAt))
+    .limit(limit);
 }

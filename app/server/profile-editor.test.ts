@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { type EditorDeps, handleEditorRequest, HANDLE_REDIRECT_MS, type IdentityRepo, type Identity } from "./profile-editor";
+import { type EditorDeps, handleEditorRequest, HANDLE_REDIRECT_MS, type IdentityRepo, type Identity, type NotesRepo } from "./profile-editor";
 import type { ProfilePageRow } from "./profile-pages";
 
 const NOW = 1_797_000_000_000;
+const DAY = 24 * 60 * 60 * 1000;
 const doc = { role: "Engineer", lead: "I maintain an inference server for AMD cards." };
 
 /** Memory repos with the same rules as D1: one page per owner, one owner per handle, the version check. */
-function memoryDeps(): EditorDeps & { rows: Map<string, ProfilePageRow>; identities: Map<string, Identity>; redirects: Map<string, { userId: string; expiresAt: number }> } {
+function memoryDeps(): EditorDeps & { rows: Map<string, ProfilePageRow>; identities: Map<string, Identity>; redirects: Map<string, { userId: string; expiresAt: number }>; hidden: Map<string, boolean> } {
   const rows = new Map<string, ProfilePageRow>();
   const identities = new Map<string, Identity>([
     ["user_1", { handle: "tina", title: null, firstName: null, lastName: null }],
@@ -24,13 +25,29 @@ function memoryDeps(): EditorDeps & { rows: Map<string, ProfilePageRow>; identit
       const r = redirects.get(handle);
       return r && r.expiresAt > now ? r.userId : null;
     },
-    async moveHandle(userId, from, to, redirectUntil) {
+    async moveHandle(userId, from, to, redirectUntil, now) {
       if ([...identities.entries()].some(([id, i]) => i.handle === to && id !== userId)) return false;
+      const foreign = redirects.get(to);
+      if (foreign && foreign.userId !== userId && foreign.expiresAt > now) return false;
       const current = identities.get(userId);
       if (!current) return false;
       identities.set(userId, { ...current, handle: to });
-      redirects.delete(to);
+      for (const [h, r] of redirects) if (h === to || r.userId === userId) redirects.delete(h);
       redirects.set(from, { userId, expiresAt: redirectUntil });
+      return true;
+    },
+    async lastHandleChange(userId) {
+      const mine = [...redirects.values()].filter((r) => r.userId === userId);
+      return mine.length ? Math.max(...mine.map((r) => r.expiresAt)) - HANDLE_REDIRECT_MS : null;
+    },
+  };
+  // chip-ins: c1 and c2 are user_1's, c3 is user_2's
+  const owners = new Map([["c1", "user_1"], ["c2", "user_1"], ["c3", "user_2"]]);
+  const hidden = new Map<string, boolean>();
+  const notes: NotesRepo = {
+    async setHidden(userId, id, value) {
+      if (owners.get(id) !== userId) return false;
+      hidden.set(id, value);
       return true;
     },
   };
@@ -38,7 +55,9 @@ function memoryDeps(): EditorDeps & { rows: Map<string, ProfilePageRow>; identit
     rows,
     identities,
     redirects,
+    hidden,
     identity,
+    notes,
     pages: {
       async find(userId) { const r = rows.get(userId); return r ? { ...r } : null; },
       async insert(row) { if (rows.has(row.userId)) return false; rows.set(row.userId, { ...row }); return true; },
@@ -146,13 +165,50 @@ describe("identity: title, names and the page link", () => {
     expect(await handleEditorRequest(deps, "user_1", identity({ handle: "sam" }), NOW + HANDLE_REDIRECT_MS + 1)).toMatchObject({ status: 200 });
   });
 
-  it("lets an owner take back their own old link", async () => {
+  it("lets an owner take back their own old link the next day", async () => {
     await handleEditorRequest(deps, "user_1", identity({ handle: "tina-ml" }), NOW);
-    expect(await handleEditorRequest(deps, "user_1", identity({ handle: "tina" }), NOW)).toMatchObject({ status: 200, body: { handle: "tina" } });
+    expect(await handleEditorRequest(deps, "user_1", identity({ handle: "tina" }), NOW + DAY)).toMatchObject({ status: 200, body: { handle: "tina" } });
+  });
+
+  it("changes the page link at most once a day", async () => {
+    await handleEditorRequest(deps, "user_1", identity({ handle: "tina-ml" }), NOW);
+    expect(await handleEditorRequest(deps, "user_1", identity({ handle: "tina-ai" }), NOW + DAY - 1)).toMatchObject({
+      status: 422,
+      body: { errors: { handle: "You changed your page link in the last day. Try again tomorrow." } },
+    });
+  });
+
+  it("keeps only the latest old link redirecting, so nobody can hold many links", async () => {
+    await handleEditorRequest(deps, "user_1", identity({ handle: "tina-1" }), NOW);
+    await handleEditorRequest(deps, "user_1", identity({ handle: "tina-2" }), NOW + DAY);
+    expect([...deps.redirects.keys()]).toEqual(["tina-1"]);
+  });
+
+  it("never takes a link that still redirects to someone else, even when the earlier check missed it", async () => {
+    deps.redirects.set("held", { userId: "user_2", expiresAt: NOW + 1000 });
+    const racing = { ...deps, identity: { ...deps.identity, ownerOf: async (): Promise<string | null> => null } };
+    expect(await handleEditorRequest(racing, "user_1", identity({ handle: "held" }), NOW)).toMatchObject({ status: 422 });
+    expect(deps.identities.get("user_1")?.handle).toBe("tina");
+    expect(deps.redirects.get("held")?.userId).toBe("user_2");
   });
 
   it("refuses reserved and too-short links in the words of the start page", async () => {
     expect(await handleEditorRequest(deps, "user_1", identity({ handle: "dashboard" }), NOW)).toMatchObject({ status: 422, body: { errors: { handle: "That name is used by the site. Try another." } } });
     expect(await handleEditorRequest(deps, "user_1", identity({ handle: "ab" }), NOW)).toMatchObject({ status: 422, body: { errors: { handle: "Use at least 3 characters." } } });
+  });
+});
+
+describe("hiding a supporter's note", () => {
+  it("hides and shows a note on the owner's own chip-in", async () => {
+    expect(await handleEditorRequest(deps, "user_1", { intent: "note", id: "c1", hidden: true }, NOW)).toEqual({ status: 200, body: { id: "c1", hidden: true } });
+    expect(deps.hidden.get("c1")).toBe(true);
+    await handleEditorRequest(deps, "user_1", { intent: "note", id: "c1", hidden: false }, NOW);
+    expect(deps.hidden.get("c1")).toBe(false);
+  });
+
+  it("answers 404 for someone else's chip-in, the same as for one that does not exist", async () => {
+    expect(await handleEditorRequest(deps, "user_1", { intent: "note", id: "c3", hidden: true }, NOW)).toMatchObject({ status: 404 });
+    expect(await handleEditorRequest(deps, "user_1", { intent: "note", id: "nope", hidden: true }, NOW)).toMatchObject({ status: 404 });
+    expect(deps.hidden.has("c3")).toBe(false);
   });
 });

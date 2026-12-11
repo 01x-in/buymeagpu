@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { redirect } from "react-router";
 import { getDb } from "~/db/client";
-import { d1AccountsRepo, d1IdentityRepo, d1ProfilePagesRepo } from "~/db/repo.server";
+import { d1AccountsRepo, d1IdentityRepo, d1NotesRepo, d1ProfilePagesRepo } from "~/db/repo.server";
 import { ensureUser } from "~/server/accounts";
 import { type EditorResponse, handleEditorRequest, type Identity } from "~/server/profile-editor";
 import { loadProfilePage, type ProfilePageState } from "~/server/profile-pages";
@@ -56,7 +56,7 @@ export async function action({ request }: Route.ActionArgs): Promise<Response> {
   if (!person) return toResponse({ status: 401, body: { type: "about:blank", title: "Signed out", status: 401, detail: "Log in again to save your page." } });
   const body: unknown = await request.json().catch(() => null);
   const db = getDb(env.DB);
-  return toResponse(await handleEditorRequest({ pages: d1ProfilePagesRepo(db), identity: d1IdentityRepo(db) }, person.id, body, Date.now()));
+  return toResponse(await handleEditorRequest({ pages: d1ProfilePagesRepo(db), identity: d1IdentityRepo(db), notes: d1NotesRepo(db) }, person.id, body, Date.now()));
 }
 
 export default function EditPage({ loaderData }: Route.ComponentProps): React.JSX.Element {
