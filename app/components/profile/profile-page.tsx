@@ -18,7 +18,7 @@ export type ProfilePageProps = {
 };
 
 /** The kit's scripts: the effect, the moment, the diagram, the hero's small card and the nav. */
-const KIT_SCRIPTS = ["system.js", "motion/motion.js", "layout/layout.js", "diagrams/mount.js"];
+export const KIT_SCRIPTS = ["system.js", "motion/motion.js", "layout/layout.js", "diagrams/mount.js"];
 
 /**
  * Loads the kit's scripts once React has hydrated the page, so the DOM they change (a canvas in the hero,
