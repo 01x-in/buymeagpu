@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit your page | Buy me a GPU</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..600&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header class="bar">
+  <a class="bar__logo" href="editor.html"><img src="favicon.svg" alt="" width="26" height="26">Buy me a GPU</a>
+  <span class="bar__sep" aria-hidden="true">/</span>
+  <span class="bar__title">Edit your page</span>
+  <label class="bar__example">Load an example
+    <select id="example" aria-label="Load an example profile">
+      <option value="strange">Dr Stephan Strange, data scientist</option>
+      <option value="wick">John Wick, engineer</option>
+      <option value="parker">Peter Parker, student</option>
+      <option value="stark">Tony Stark, researcher</option>
+    </select>
+  </label>
+  <span class="bar__status" id="status" role="status"></span>
+  <button class="btn btn--quiet" id="download" type="button">Download JSON</button>
+  <button class="btn btn--primary" id="save" type="button">Save draft</button>
+</header>
+
+<div class="shell">
+  <aside class="panel" aria-label="Profile fields">
+    <nav class="steps" id="steps" aria-label="Sections"></nav>
+    <form id="form" novalidate></form>
+  </aside>
+
+  <section class="preview" aria-label="Live preview">
+    <div class="preview__bar">
+      <div class="preview__url"><span class="preview__lock" aria-hidden="true"></span>buymeagpu.com/<b id="url-handle"></b></div>
+      <div class="seg" role="group" aria-label="Preview width">
+        <button type="button" class="seg__btn is-on" data-width="1440" aria-pressed="true">Desktop</button>
+        <button type="button" class="seg__btn" data-width="390" aria-pressed="false">Phone</button>
+      </div>
+    </div>
+    <div class="preview__stage" id="stage">
+      <iframe id="frame" title="Preview of your page"></iframe>
+    </div>
+  </section>
+</div>
+
+<script type="module" src="editor.js"></script>
+</body>
+</html>

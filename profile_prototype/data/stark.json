@@ -1,0 +1,82 @@
+{
+  "handle": "stark",
+  "name": "Tony Stark",
+  "role": "Researcher",
+  "pronoun": "his",
+  "lead": "Tony researches small language models that run on phones, and today waits days for six-hour slots on a shared lab cluster.",
+  "links": [
+    { "source": "googlescholar", "label": "Google Scholar" },
+    { "source": "hugging-face", "label": "Hugging Face" },
+    { "source": "github", "label": "tonystark" },
+    { "source": "orcid", "label": "ORCID" },
+    { "source": "linkedin", "label": "LinkedIn" }
+  ],
+  "goal": { "gpuName": "GeForce RTX 5090", "shortName": "RTX 5090", "maker": "nvidia", "vramGb": 32, "priceCents": 199900, "raisedCents": 151200, "supporters": 68 },
+  "supporters": [
+    { "name": "Pepper Potts", "note": "Finish the paper", "amountCents": 10000 },
+    { "name": "James Rhodes", "note": "For the edge evals", "amountCents": 5000 },
+    { "name": "Happy Hogan", "note": "Less waiting, more results", "amountCents": 2500 },
+    { "name": "Anonymous", "note": "", "amountCents": 500 },
+    { "name": "Bruce Banner", "note": "Great distillation recipe", "amountCents": 2500 },
+    { "name": "Yinsen Ho", "note": "Use it for good", "amountCents": 2500 }
+  ],
+  "projects": {
+    "intro": "Papers, models, code and data in one list, pulled from his linked accounts. The open model card shows its score on each benchmark.",
+    "items": [
+      { "source": "hugging-face", "title": "mk-1b-distill", "detail": "Model · 1.1B, distilled from 8B", "metric": "18,420 ↓" },
+      { "source": "arxiv", "title": "Distilling 8B models into 1B", "detail": "Paper · edge devices", "metric": "31 cites" },
+      { "source": "github", "title": "tonystark/arc-distill", "detail": "Python · distillation recipes", "metric": "2,960 ★" },
+      { "source": "hugging-face", "title": "edge-eval-suite", "detail": "Dataset · 14 tasks", "metric": "2,115 ↓" },
+      { "source": "arxiv", "title": "Energy per token on phones", "detail": "Paper · measurement study", "metric": "19 cites" },
+      { "source": "github", "title": "tonystark/jarvis-eval", "detail": "Python · on-device eval harness", "metric": "744 ★" },
+      { "source": "hugging-face", "title": "mk-1b-chat", "detail": "Space · chat with the model", "metric": "230 ♥" }
+    ],
+    "featured": {
+      "source": "hugging-face",
+      "path": ["tonystark"],
+      "title": "mk-1b-distill",
+      "tags": ["Text generation", "Distillation", "PyTorch", "Apache 2.0"],
+      "stats": [ { "value": "18,420", "label": "downloads last month" }, { "value": "1.1B", "label": "parameters" }, { "value": "14", "label": "eval tasks" } ],
+      "text": "Distilled from an 8B teacher in six-hour slots on a shared lab cluster, one slot every two or three days.",
+      "table": {
+        "columns": ["Benchmark", "Score"],
+        "rows": [
+          { "label": "HellaSwag", "value": "66.9", "bar": 67 },
+          { "label": "MMLU", "value": "51.2", "bar": 51 },
+          { "label": "ARC-Challenge", "value": "48.7", "bar": 49 },
+          { "label": "TruthfulQA", "value": "41.0", "bar": 41 },
+          { "label": "GSM8K", "value": "39.4", "bar": 39 }
+        ]
+      }
+    }
+  },
+  "compare": {
+    "heading": "From 6-hour slots to 24/7",
+    "today": { "label": "Shared lab cluster, today", "value": "6-hour slots, every two or three days" },
+    "funded": { "label": "RTX 5090, funded", "value": "32 GB at his desk, every day" }
+  },
+  "plan": {
+    "intro": "Three jobs that wait for cluster slots today, run on one card at Tony's desk.",
+    "jobs": [
+      { "title": "Distill a new student every week", "detail": "A 1B student from the 8B teacher, without waiting for a slot.", "lane": "Distill", "meta": "weekly", "icon": "pytorch" },
+      { "title": "Run the 14 edge benchmarks", "detail": "Every checkpoint scored on the full suite overnight.", "lane": "Evals", "meta": "14 tasks", "icon": "wandb" },
+      { "title": "Measure energy per token", "detail": "Quantised builds measured before they go to phones.", "lane": "Energy", "meta": "4-bit", "icon": "ui:zap" }
+    ]
+  },
+  "writing": {
+    "items": [
+      { "source": "arxiv", "title": "Distilling 8B models into 1B", "kind": "2026", "detail": "The recipe behind mk-1b-distill, with all 14 tasks." },
+      { "source": "arxiv", "title": "Energy per token on phones", "kind": "2025", "detail": "Measured on six phones at three quantisation levels." },
+      { "source": "github", "title": "Notes on distillation at 1B", "kind": "Notes", "detail": "What failed, run by run, in the open." }
+    ],
+    "chart": {
+      "source": "wandb", "repo": "tstark / mk-distill", "title": "Student score by run, nine runs", "min": 20, "max": 70, "from": "Run 1", "to": "Run 9",
+      "series": [
+        { "label": "HellaSwag", "values": [44, 49, 53, 57, 60, 62, 64, 66, 66.9] },
+        { "label": "MMLU", "values": [31, 35, 39, 42, 45, 47, 49, 50, 51.2] },
+        { "label": "ARC-Challenge", "values": [29, 33, 36, 40, 42, 44, 46, 48, 48.7] },
+        { "label": "GSM8K", "values": [21, 24, 27, 30, 32, 34, 36, 38, 39.4] }
+      ]
+    }
+  }
+}

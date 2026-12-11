@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://buymeagpu.com/schema/profile.json",
+  "title": "Buy me a GPU public profile",
+  "description": "Everything the profile editor writes. The template (template.mjs) renders a page from one of these; every section but the goal, the chip-in box and the questions is optional and is left out when its field is missing. Limits keep each section inside one screen.",
+  "type": "object",
+  "required": ["handle", "name", "role", "lead", "goal", "supporters"],
+  "additionalProperties": false,
+  "$defs": {
+    "source": {
+      "description": "Where an item lives; picks its real icon. The editor fills it from the linked account or the pasted URL.",
+      "enum": ["github", "hugging-face", "kaggle", "arxiv", "googlescholar", "orcid", "linkedin", "wandb", "googlecolab", "jupyter", "docker", "youtube", "pytorch", "amd", "nvidia"]
+    },
+    "icon": {
+      "description": "A source above, or a line glyph written ui:<name> (ui:calendar, ui:gauge, ui:bot ...).",
+      "type": "string", "pattern": "^(ui:[a-z0-9-]+|[a-z0-9-]+)$"
+    }
+  },
+  "properties": {
+    "handle": { "description": "buymeagpu.com/<handle>", "type": "string", "pattern": "^[a-z0-9-]{2,32}$" },
+    "name": { "type": "string", "maxLength": 40 },
+    "firstName": { "description": "Used in headings and answers (Stephan's projects). Defaults to the first word of name after a title.", "type": "string", "maxLength": 20 },
+    "role": { "description": "One line under the name: Data scientist, Engineer, Computer science student, Researcher.", "type": "string", "maxLength": 40 },
+    "pronoun": { "description": "Possessive used in generated lines (his, her, their).", "enum": ["his", "her", "their"], "default": "their" },
+    "lead": { "description": "Hero sub-line: what you work on and what you use today. 15 to 30 words. The template adds the payout sentence.", "type": "string", "maxLength": 200 },
+    "links": {
+      "description": "Linked accounts. The first three show in the goal window's side bar; all of them in the accounts row.",
+      "type": "array", "maxItems": 6,
+      "items": { "type": "object", "required": ["source", "label"], "additionalProperties": false,
+        "properties": { "source": { "$ref": "#/$defs/source" }, "label": { "type": "string", "maxLength": 24 }, "url": { "type": "string", "format": "uri" } } }
+    },
+    "goal": {
+      "description": "The card from the catalog. Price and VRAM come from the catalog row, never typed by the owner; raised and supporters come from Stripe.",
+      "type": "object", "required": ["gpuName", "shortName", "vramGb", "priceCents", "raisedCents", "supporters"], "additionalProperties": false,
+      "properties": {
+        "gpuName": { "type": "string" }, "shortName": { "type": "string", "description": "RTX 5090, RX 7900 XTX" },
+        "maker": { "enum": ["nvidia", "amd"] },
+        "vramGb": { "type": "integer" }, "priceCents": { "type": "integer" },
+        "raisedCents": { "type": "integer" }, "supporters": { "type": "integer" }
+      }
+    },
+    "supporters": {
+      "description": "The latest chip-ins, newest first (from Stripe; the note is the supporter's).",
+      "type": "array", "maxItems": 6,
+      "items": { "type": "object", "required": ["name", "amountCents"], "additionalProperties": false,
+        "properties": { "name": { "type": "string", "maxLength": 28 }, "note": { "type": "string", "maxLength": 32 }, "amountCents": { "type": "integer" } } }
+    },
+    "projects": {
+      "description": "Section 2: the work, as one app window. Items are pulled from linked accounts; the owner orders them and picks the featured one.",
+      "type": "object", "required": ["intro", "items", "featured"], "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "maxLength": 52, "description": "Defaults to <First>'s projects on <top two sources>." },
+        "intro": { "type": "string", "maxLength": 170 },
+        "items": { "type": "array", "minItems": 6, "maxItems": 9,
+          "items": { "type": "object", "required": ["source", "title", "detail", "metric"], "additionalProperties": false,
+            "properties": { "source": { "$ref": "#/$defs/source" }, "title": { "type": "string", "maxLength": 36 }, "detail": { "type": "string", "maxLength": 44 }, "metric": { "type": "string", "maxLength": 10 } } } },
+        "featured": {
+          "description": "The open item: a model card, a repository, a competition.",
+          "type": "object", "required": ["source", "path", "title", "table"], "additionalProperties": false,
+          "properties": {
+            "source": { "$ref": "#/$defs/source" },
+            "path": { "type": "array", "items": { "type": "string" }, "maxItems": 3 },
+            "title": { "type": "string", "maxLength": 40 },
+            "tags": { "type": "array", "items": { "type": "string", "maxLength": 32 }, "maxItems": 4 },
+            "stats": { "type": "array", "maxItems": 3, "items": { "type": "object", "required": ["value", "label"], "properties": { "value": { "type": "string", "maxLength": 10 }, "label": { "type": "string", "maxLength": 28 } } } },
+            "text": { "type": "string", "maxLength": 160 },
+            "table": { "type": "object", "required": ["columns", "rows"],
+              "properties": {
+                "columns": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 },
+                "rows": { "type": "array", "maxItems": 6, "items": { "type": "object", "required": ["label", "value"], "properties": { "label": { "type": "string" }, "value": { "type": "string" }, "bar": { "type": "number", "minimum": 0, "maximum": 100 } } } } } }
+          }
+        }
+      }
+    },
+    "compare": {
+      "description": "Section 3, the statement: what you use today against the card. The heading is set very large.",
+      "type": "object", "required": ["today", "funded"], "additionalProperties": false,
+      "properties": {
+        "heading": { "type": "string", "maxLength": 28, "description": "Defaults to From <today GB> GB to <card GB> GB." },
+        "todayGb": { "type": "integer" },
+        "today": { "type": "object", "required": ["label", "value"], "properties": { "label": { "type": "string", "maxLength": 32 }, "value": { "type": "string", "maxLength": 44 } } },
+        "funded": { "type": "object", "required": ["label", "value"], "properties": { "label": { "type": "string", "maxLength": 32 }, "value": { "type": "string", "maxLength": 44 } } }
+      }
+    },
+    "plan": {
+      "description": "Section 4: what the card will run. Exactly three jobs; they become the lanes of the diagram.",
+      "type": "object", "required": ["intro", "jobs"], "additionalProperties": false,
+      "properties": {
+        "intro": { "type": "string", "maxLength": 110 },
+        "output": { "type": "object", "properties": { "label": { "type": "string", "maxLength": 10 }, "icon": { "$ref": "#/$defs/icon" } } },
+        "jobs": { "type": "array", "minItems": 3, "maxItems": 3,
+          "items": { "type": "object", "required": ["title", "detail", "lane", "meta", "icon"], "additionalProperties": false,
+            "properties": { "title": { "type": "string", "maxLength": 40 }, "detail": { "type": "string", "maxLength": 80 }, "lane": { "type": "string", "maxLength": 11 }, "meta": { "type": "string", "maxLength": 12 }, "icon": { "$ref": "#/$defs/icon" } } } }
+      }
+    },
+    "writing": {
+      "description": "Section 6: papers, notebooks, talks, coursework, with one chart from a linked tracker.",
+      "type": "object", "required": ["items"], "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "maxLength": 40, "description": "Defaults to <First>'s papers and accounts." },
+        "items": { "type": "array", "maxItems": 3, "items": { "type": "object", "required": ["source", "title", "kind", "detail"], "properties": { "source": { "$ref": "#/$defs/source" }, "title": { "type": "string", "maxLength": 38 }, "kind": { "type": "string", "maxLength": 12 }, "detail": { "type": "string", "maxLength": 60 } } } },
+        "chart": { "type": "object", "required": ["source", "repo", "title", "series"],
+          "properties": {
+            "source": { "$ref": "#/$defs/source" }, "repo": { "type": "string" }, "title": { "type": "string", "maxLength": 44 },
+            "unit": { "type": "string", "maxLength": 4 }, "min": { "type": "number" }, "max": { "type": "number" },
+            "from": { "type": "string" }, "to": { "type": "string" },
+            "series": { "type": "array", "maxItems": 6, "items": { "type": "object", "required": ["label", "values"], "properties": { "label": { "type": "string", "maxLength": 22 }, "values": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 12 } } } }
+          } }
+      }
+    }
+  }
+}
