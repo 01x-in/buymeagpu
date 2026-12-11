@@ -11,7 +11,7 @@ The prototype's split holds in the app:
 
 | Owned by | Fields | Where it comes from |
 |---|---|---|
-| The owner, stored outside the document | first name, last name, the page link (handle) | `users.first_name`, `users.last_name` (Clerk's own `firstName` and `lastName`, kept in step), `profiles.handle`; edited in the editor's About you section |
+| The owner, stored outside the document | an optional title (Dr, Prof, Mr, Mrs, Ms, Miss, Mx), first name, last name, the page link (handle) | `users.title`, `users.first_name`, `users.last_name` (Clerk's own `firstName` and `lastName`, kept in step), `profiles.handle`; edited in the editor's About you section |
 | The system | avatar, the card, price, raised, supporters, the latest chip-ins | `users`, `goals`, `gpus`, `contributions`; the card is picked on the dashboard's Your card page, never in the editor |
 | The owner | role, lead line, linked accounts, projects, the statement, the plan, papers and the chart | one JSON document per profile, written by the editor |
 | Buy me a GPU | the payout sentence, the close | the template |
@@ -74,6 +74,7 @@ Migration `0005_profile_pages.sql`: create the table, add the column. Backward c
 
 ### Names and the page link (decided 2026-12-11)
 
+- **An optional title** (Dr, Prof, Mr, Mrs, Ms, Miss, Mx, or none) goes before the full name in the page title and the hero, never before the first name alone. Clerk has no title field, so it lives on `users` only.
 - **First name and last name** replace one name field. The first name is used alone in headings and lines ("Stephan's projects"); both together in the page title and the hero. They live on `users` (`first_name`, `last_name`, replacing `name`), so the sign-in dialog, the dashboard and the profile agree, and are written back to Clerk.
 - **Page link** is the editor's label for the handle. Changing it runs the same checks as claiming one (reserved words, length, taken). The old link redirects to the new one for 90 days, so README badges and shared links keep working (`handle_redirects` table: `old_handle`, `user_id`, `expires_at`).
 

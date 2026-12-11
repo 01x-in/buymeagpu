@@ -34,11 +34,13 @@ const sourceName = (/** @type {string} */ s) => (Object.hasOwn(ICONS, s) ? ICONS
 /** a finite number, or the fallback; never raw input in markup */
 const num = (/** @type {unknown} */ v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const PRONOUNS = ['their', 'his', 'her'];
+export const TITLES = ['Dr', 'Prof', 'Mr', 'Mrs', 'Ms', 'Miss', 'Mx'];
 const AV = ['#e3f0c8', '#e6e9ef', '#f3e9d8', '#eceae4'];
 
 export function render(/** @type {any} */ p) {
   const first = String(p.firstName || '').trim();
-  const fullName = [first, String(p.lastName || '').trim()].filter(Boolean).join(' ');
+  const title = TITLES.includes(p.title) ? p.title : '';
+  const fullName = [title, first, String(p.lastName || '').trim()].filter(Boolean).join(' ');
   const his = PRONOUNS.includes(p.pronoun) ? p.pronoun : 'their';
   const g = { ...p.goal, vramGb: num(p.goal.vramGb), priceCents: num(p.goal.priceCents, 1), raisedCents: num(p.goal.raisedCents), supporters: num(p.goal.supporters) };
   const pct = Math.round((g.raisedCents / g.priceCents) * 100);

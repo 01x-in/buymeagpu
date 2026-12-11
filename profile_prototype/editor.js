@@ -1,6 +1,6 @@
 // The profile editor prototype: one form per section of profile.schema.json, and a live preview
 // rendered in the browser by the same template.mjs that builds the pages.
-import { render } from './template.mjs';
+import { render, TITLES } from './template.mjs';
 import { withPickedCard } from './catalog.js';
 
 const SOURCES = [['github', 'GitHub'], ['hugging-face', 'Hugging Face'], ['kaggle', 'Kaggle'], ['arxiv', 'arXiv'], ['googlescholar', 'Google Scholar'], ['orcid', 'ORCID'], ['linkedin', 'LinkedIn'], ['wandb', 'Weights & Biases'], ['googlecolab', 'Google Colab'], ['jupyter', 'Jupyter'], ['docker', 'Docker'], ['youtube', 'YouTube'], ['pytorch', 'PyTorch']];
@@ -97,7 +97,7 @@ function move(path, i, d) { const a = get(path); [a[i], a[i + d]] = [a[i + d], a
 // ---- the sections, in the order the page shows them; target is the section id on the page
 const SECTIONS = [
   { key: 'basics', name: 'About you', target: 'top', help: 'The top of your page.', build: () => [
-    row('row2', field('firstName', 'First name', { max: 20, help: 'Used alone in headings.' }), field('lastName', 'Last name', { max: 24 })),
+    row('row-name', field('title', 'Title', { kind: 'select', options: [['', 'None'], ...TITLES.map((t) => [t, t])], help: 'Optional.' }), field('firstName', 'First name', { max: 20, help: 'Used alone in headings.' }), field('lastName', 'Last name', { max: 24 })),
     field('role', 'Role', { max: 40, placeholder: 'Data scientist' }),
     field('handle', 'Page link', { prefix: 'buymeagpu.com/', help: 'Letters, numbers and dashes. Your old link keeps working for 90 days after a change.' }),
     field('lead', 'What you work on, and on what today', { kind: 'area', max: 200, help: 'One or two sentences. The page adds where the money goes.' }),
@@ -232,7 +232,9 @@ async function load(handle) {
   const saved = localStorage.getItem(`bmag-draft-${handle}`);
   state = withPickedCard(saved ? JSON.parse(saved) : await (await fetch(`data/${handle}.json`)).json());
   if (state.name && !state.firstName) { // a draft saved before the name was split
-    const [f, ...l] = state.name.replace(/^(Dr|Prof)\.?\s+/i, '').split(/\s+/);
+    const m = state.name.match(/^(Dr|Prof|Mrs|Mr|Ms|Miss|Mx)\.?\s+/i);
+    if (m) state.title = TITLES.find((t) => t.toLowerCase() === m[1].toLowerCase());
+    const [f, ...l] = state.name.slice(m ? m[0].length : 0).split(/\s+/);
     state.firstName = f; state.lastName = l.join(' ');
   }
   delete state.name;

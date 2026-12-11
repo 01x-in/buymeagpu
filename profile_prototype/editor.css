@@ -59,6 +59,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* fields */
 .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.row-name { display: grid; grid-template-columns: minmax(84px, .55fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .row3 { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .f { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .f__top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; }
