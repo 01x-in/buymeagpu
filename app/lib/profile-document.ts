@@ -68,35 +68,29 @@ export function linkProblem(source: AccountSource, raw: string): string | null {
 
 const url = z.string().trim().max(300);
 
-function isAccountSource(value: unknown): value is AccountSource {
-  return typeof value === "string" && Object.hasOwn(ACCOUNT_SOURCES, value);
-}
 
-/** an object with a source and an optional url, the url checked against the source's hosts */
-type LinkShape<T extends z.ZodRawShape> = { source: z.ZodEnum<{ [K in AccountSource]: K }>; url: z.ZodOptional<typeof url> } & T;
+const source = z.enum(SOURCE_IDS);
 
-function withLink<T extends z.ZodRawShape>(shape: T): z.ZodObject<LinkShape<T>, z.core.$strict> {
-  return z.strictObject({ source: z.enum(SOURCE_IDS), url: url.optional(), ...shape }).superRefine((value, ctx) => {
-    // the generic shape hides the two known keys from the compiler, so read them through checks, not casts
-    const source: unknown = "source" in value ? value.source : undefined;
-    const link: unknown = "url" in value ? value.url : undefined;
-    if (typeof link !== "string" || !isAccountSource(source)) return;
-    const problem = linkProblem(source, link);
-    if (problem) ctx.addIssue({ code: "custom", path: ["url"], message: problem });
-  });
+/** Adds the host rule to an object that has a source and an optional url. */
+function checkLink(value: { source: AccountSource; url?: string }, ctx: z.RefinementCtx): void {
+  if (value.url === undefined) return;
+  const problem = linkProblem(value.source, value.url);
+  if (problem) ctx.addIssue({ code: "custom", path: ["url"], message: problem });
 }
 
 // ---- sections
 
 const icon = z.enum([...SOURCE_IDS, "pytorch", ...UI_GLYPHS.map((g) => `ui:${g}` as const)]);
 
-const link = withLink({ label: text(24) });
+const link = z.strictObject({ source, url: url.optional(), label: text(24) }).superRefine(checkLink);
 
 const projects = z.strictObject({
   title: text(52).optional(),
   intro: text(170),
-  items: z.array(withLink({ title: text(36), detail: text(44), metric: text(10) })).min(6).max(9),
-  featured: withLink({
+  items: z.array(z.strictObject({ source, url: url.optional(), title: text(36), detail: text(44), metric: text(10) }).superRefine(checkLink)).min(6).max(9),
+  featured: z.strictObject({
+    source,
+    url: url.optional(),
     path: z.array(text(40)).max(3).optional(),
     title: text(40),
     tags: z.array(text(32)).max(4).optional(),
@@ -106,7 +100,7 @@ const projects = z.strictObject({
       columns: z.tuple([text(32), text(32)]),
       rows: z.array(z.strictObject({ label: text(32), value: text(16), bar: z.number().min(0).max(100).optional() })).max(6),
     }),
-  }),
+  }).superRefine(checkLink),
 });
 
 const side = z.strictObject({ label: text(32), value: text(44) });
@@ -134,7 +128,7 @@ const value = z.number().min(-1e12).max(1e12);
 
 const chart = z
   .strictObject({
-    source: z.enum(SOURCE_IDS),
+    source,
     repo: text(60),
     title: text(44),
     unit: text(4).optional(),
@@ -155,7 +149,7 @@ const chart = z
 
 const writing = z.strictObject({
   title: text(40).optional(),
-  items: z.array(withLink({ title: text(38), kind: text(12), detail: text(60) })).max(3),
+  items: z.array(z.strictObject({ source, url: url.optional(), title: text(38), kind: text(12), detail: text(60) }).superRefine(checkLink)).max(3),
   chart: chart.optional(),
 });
 
