@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard | Buy me a GPU</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..600&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="bar__logo" href="dashboard.html"><img src="favicon.svg" alt="" width="26" height="26">Buy me a GPU</a>
+  <span class="bar__sep" aria-hidden="true">/</span>
+  <span class="bar__title">Dashboard</span>
+  <span class="bar__spacer"></span>
+  <a class="btn btn--quiet" id="view-page" href="strange.html">View your page</a>
+  <span class="bar__who"><span class="avatar" aria-hidden="true">SS</span><span>Stephan</span></span>
+</header>
+
+<div class="shell">
+  <nav class="side" aria-label="Dashboard">
+    <a href="#overview" data-tab="overview" class="is-on" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4.5v5h-4.5zM9 2.5h4.5v3H9zM9 7.5h4.5v6H9zM2.5 9.5h4.5v4h-4.5z"/></svg>Overview</a>
+    <a href="#payments" data-tab="payments"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M1.5 6.5h13M4 10h3"/></svg>Payments<span class="side__count" id="side-count"></span></a>
+    <a href="editor.html?example=strange"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l1-3.5L10.5 3a1.4 1.4 0 0 1 2 2L6 11.5z M9.5 4l2.5 2.5"/></svg>Your page</a>
+    <a href="#payouts" data-tab="payouts"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6.5 8 3l6 3.5M3 7v5M6 7v5M10 7v5M13 7v5M2 13.5h12"/></svg>Payouts</a>
+    <div class="side__goal" id="side-goal"></div>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <!-- OVERVIEW -->
+    <section class="view" id="view-overview" aria-labelledby="ov-h">
+      <div class="head">
+        <div>
+          <h1 id="ov-h">Overview</h1>
+          <p class="muted">buymeagpu.com/<b id="ov-handle"></b></p>
+        </div>
+        <a class="btn btn--primary" href="editor.html?example=strange">Edit your page</a>
+      </div>
+
+      <div class="notice" id="notice" role="status" hidden></div>
+
+      <div class="goal card">
+        <div class="goal__top">
+          <div class="goal__card">
+            <span class="tile"><img id="goal-maker" src="../prototype/assets/icons/nvidia.svg" alt=""></span>
+            <div><b id="goal-name"></b><small id="goal-sub"></small></div>
+          </div>
+          <a class="link" href="editor.html?example=strange">Change card</a>
+        </div>
+        <div class="goal__nums"><span><b class="mono" id="goal-raised"></b> raised of <span class="mono" id="goal-price"></span></span><span id="goal-left"></span></div>
+        <div class="bar-track" role="img" id="goal-bar-label"><i id="goal-bar"></i></div>
+      </div>
+
+      <div class="figs" id="figs"></div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card__head"><h2>Last 30 days</h2><span class="muted" id="chart-total"></span></div>
+          <svg class="chart" id="chart" viewBox="0 0 600 180" role="img" aria-labelledby="chart-desc"><desc id="chart-desc"></desc></svg>
+        </div>
+        <div class="card">
+          <div class="card__head"><h2>Latest chip-ins</h2><a class="link" href="#payments" data-tab-link="payments">See all payments</a></div>
+          <ul class="latest" id="latest"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAYMENTS -->
+    <section class="view" id="view-payments" aria-labelledby="pay-h" hidden>
+      <div class="head">
+        <div>
+          <h1 id="pay-h">Payments</h1>
+          <p class="muted">Every chip-in to your goals. Fees and payouts are in your Stripe dashboard.</p>
+        </div>
+        <button class="btn btn--quiet" type="button" id="csv">Download CSV</button>
+      </div>
+
+      <div class="tools">
+        <div class="filters" role="group" aria-label="Filter by status" id="filters">
+          <button type="button" class="chip-btn is-on" data-status="all" aria-pressed="true">All</button>
+          <button type="button" class="chip-btn" data-status="succeeded" aria-pressed="false">Paid</button>
+          <button type="button" class="chip-btn" data-status="refunded" aria-pressed="false">Refunded</button>
+          <button type="button" class="chip-btn" data-status="disputed" aria-pressed="false">Disputed</button>
+        </div>
+        <label class="search"><span class="sr">Search names and notes</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+          <input type="search" id="q" placeholder="Search names and notes" autocomplete="off">
+        </label>
+      </div>
+
+      <div class="card card--flush">
+        <table class="table">
+          <thead><tr><th scope="col">Supporter</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Date</th><th scope="col"><span class="sr">Details</span></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>No chip-ins match. Try another filter or search.</div>
+        <div class="pager"><span class="muted" id="page-info"></span><div><button type="button" class="btn btn--quiet btn--sm" id="prev">Newer</button><button type="button" class="btn btn--quiet btn--sm" id="next">Older</button></div></div>
+      </div>
+    </section>
+
+    <!-- PAYOUTS -->
+    <section class="view" id="view-payouts" aria-labelledby="po-h" hidden>
+      <div class="head">
+        <div>
+          <h1 id="po-h">Payouts</h1>
+          <p class="muted">Chip-ins go to your own Stripe account. Buy me a GPU never holds the money.</p>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card__head"><h2>Stripe account</h2><img src="../prototype/assets/icons/stripe.svg" alt="Stripe" height="20"></div>
+          <dl class="kv">
+            <div><dt>Country</dt><dd>Portugal</dd></div>
+            <div><dt>Card payments</dt><dd><span class="st st--ok">On</span></dd></div>
+            <div><dt>Payouts</dt><dd><span class="st st--ok">On</span></dd></div>
+            <div><dt>Payout schedule</dt><dd>Set in Stripe</dd></div>
+          </dl>
+          <button class="btn btn--primary" type="button" id="stripe-login">Open Stripe dashboard</button>
+          <p class="muted small" id="stripe-login-note" role="status"></p>
+        </div>
+        <div class="card">
+          <div class="card__head"><h2>What you'll find in Stripe</h2></div>
+          <ul class="ticks">
+            <li>The fee Stripe took from each chip-in, and what reached you</li>
+            <li>Each payout to your bank, with its date</li>
+            <li>Refunds: the charge is yours, so you refund it there</li>
+            <li>Disputes, with the evidence Stripe needs and its deadline</li>
+            <li>Supporters' email addresses, under each payment</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- one payment, opened from the table -->
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-h" hidden>
+  <div class="drawer__head">
+    <h2 id="dr-h">Chip-in</h2>
+    <button type="button" class="icon-btn" id="dr-close" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </div>
+  <div class="drawer__body" id="dr-body"></div>
+</aside>
+
+<script type="module" src="dashboard.js"></script>
+</body>
+</html>
