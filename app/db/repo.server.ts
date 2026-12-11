@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { AccountsRepo } from "~/server/accounts";
 import type { PaymentsRepo } from "~/server/payments";
 import type { PricesRepo } from "~/server/prices";
 import type { ProfilePagesRepo } from "~/server/profile-pages";
+import type { ProfileViewRaw } from "~/server/profile-view";
 import type { Db } from "./client";
 import { contributions, goals, gpus, priceChecks, profilePages, profiles, users, webhookEvents, type Gpu } from "./schema";
 
@@ -235,4 +236,45 @@ export function d1ProfilePagesRepo(db: Db): ProfilePagesRepo {
       return updated.length > 0;
     },
   };
+}
+
+/** Everything the public profile page shows for a handle with an active goal, or null. */
+export async function getProfileView(db: Db, handle: string): Promise<(ProfileViewRaw & { goalId: string; stripeAccountId: string | null; chargesEnabled: boolean; payoutsEnabled: boolean }) | null> {
+  const row = await db
+    .select({
+      handle: profiles.handle,
+      stripeAccountId: profiles.stripeAccountId,
+      chargesEnabled: profiles.stripeChargesEnabled,
+      payoutsEnabled: profiles.stripePayoutsEnabled,
+      userName: users.name,
+      title: users.title,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      goalId: goals.id,
+      targetCents: goals.targetCents,
+      raisedCents: goals.raisedCents,
+      gpuName: gpus.name,
+      maker: gpus.maker,
+      vramGb: gpus.vramGb,
+      publishedJson: profilePages.publishedJson,
+    })
+    .from(profiles)
+    .innerJoin(users, eq(users.id, profiles.userId))
+    .innerJoin(goals, and(eq(goals.userId, profiles.userId), eq(goals.status, "active")))
+    .innerJoin(gpus, eq(gpus.id, goals.gpuId))
+    .leftJoin(profilePages, eq(profilePages.userId, profiles.userId))
+    .where(eq(profiles.handle, handle))
+    .get();
+  if (!row) return null;
+  const paid = and(eq(contributions.goalId, row.goalId), eq(contributions.status, "succeeded"));
+  const [supporters, latest] = await Promise.all([
+    db.select({ n: count() }).from(contributions).where(paid).get(),
+    db
+      .select({ supporterName: contributions.supporterName, note: contributions.note, noteHidden: contributions.noteHidden, amountCents: contributions.amountCents })
+      .from(contributions)
+      .where(paid)
+      .orderBy(desc(contributions.createdAt))
+      .limit(6),
+  ]);
+  return { ...row, publishedJson: row.publishedJson ?? null, supporters: supporters?.n ?? 0, latest };
 }
