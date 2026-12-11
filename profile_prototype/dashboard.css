@@ -176,3 +176,20 @@ main { padding: 28px 32px 64px; max-width: 1180px; width: 100%; outline: none; }
 }
 
 [hidden] { display: none !important; }
+
+/* your card */
+.current { display: grid; gap: 12px; }
+.current__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.catalog { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.catalog li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+.catalog li.is-current { border: 2px solid var(--ink); padding: 13px 15px; background: var(--green-t); }
+.catalog b { display: block; font-weight: 500; }
+.catalog small { color: var(--muted); font-size: 13px; }
+.catalog .price { font: 500 16px var(--mono); margin-right: 4px; }
+.catalog .act { display: flex; align-items: center; gap: 12px; }
+.badge { font-size: 13px; font-weight: 500; color: var(--green-text); }
+.confirm { display: grid; gap: 14px; border: 2px solid var(--ink); }
+.confirm h2 { margin: 0; font-size: 18px; font-weight: 500; }
+.confirm p { margin: 0; color: var(--ink-2); }
+.confirm .row { display: flex; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 640px) { .catalog li { grid-template-columns: minmax(0, 1fr) auto; } .catalog li > .tile { display: none; } }

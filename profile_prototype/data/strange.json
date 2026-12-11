@@ -1,86 +1,332 @@
 {
   "handle": "strange",
-  "name": "Dr Stephan Strange",
   "firstName": "Stephan",
+  "lastName": "Strange",
   "role": "Data scientist",
   "pronoun": "his",
   "lead": "Stephan, a former surgeon, forecasts hospital bed demand from public health data on a laptop GPU with 8 GB.",
   "links": [
-    { "source": "kaggle", "label": "Competitions Master" },
-    { "source": "github", "label": "stephanstrange" },
-    { "source": "hugging-face", "label": "Hugging Face" },
-    { "source": "googlescholar", "label": "Google Scholar" },
-    { "source": "linkedin", "label": "LinkedIn" }
+    {
+      "source": "kaggle",
+      "label": "Competitions Master"
+    },
+    {
+      "source": "github",
+      "label": "stephanstrange"
+    },
+    {
+      "source": "hugging-face",
+      "label": "Hugging Face"
+    },
+    {
+      "source": "googlescholar",
+      "label": "Google Scholar"
+    },
+    {
+      "source": "linkedin",
+      "label": "LinkedIn"
+    }
   ],
-  "goal": { "gpuName": "GeForce RTX 4090", "shortName": "RTX 4090", "maker": "nvidia", "vramGb": 24, "priceCents": 159900, "raisedCents": 101600, "supporters": 37 },
+  "goal": {
+    "gpuName": "GeForce RTX 4090",
+    "shortName": "RTX 4090",
+    "maker": "nvidia",
+    "vramGb": 24,
+    "priceCents": 159900,
+    "raisedCents": 101600,
+    "supporters": 37
+  },
   "supporters": [
-    { "name": "Christine Palmer", "note": "For the ICU forecasts", "amountCents": 10000 },
-    { "name": "Wong", "note": "Your notebook taught me TFT", "amountCents": 2500 },
-    { "name": "Anonymous", "note": "", "amountCents": 500 },
-    { "name": "Nicodemus West", "note": "Fair play on the leaderboard", "amountCents": 2500 },
-    { "name": "Karl Mordo", "note": "Use it well", "amountCents": 5000 },
-    { "name": "Ana Ferreira", "note": "Thanks for the dataset", "amountCents": 2500 }
+    {
+      "name": "Christine Palmer",
+      "note": "For the ICU forecasts",
+      "amountCents": 10000
+    },
+    {
+      "name": "Wong",
+      "note": "Your notebook taught me TFT",
+      "amountCents": 2500
+    },
+    {
+      "name": "Anonymous",
+      "note": "",
+      "amountCents": 500
+    },
+    {
+      "name": "Nicodemus West",
+      "note": "Fair play on the leaderboard",
+      "amountCents": 2500
+    },
+    {
+      "name": "Karl Mordo",
+      "note": "Use it well",
+      "amountCents": 5000
+    },
+    {
+      "name": "Ana Ferreira",
+      "note": "Thanks for the dataset",
+      "amountCents": 2500
+    }
   ],
   "projects": {
     "intro": "Competitions, notebooks, code and data in one list, pulled from his linked accounts. The open competition shows how each model scored.",
     "items": [
-      { "source": "kaggle", "title": "Hospital bed demand forecast", "detail": "Competition · 14th of 1,912 teams", "metric": "Top 1%" },
-      { "source": "github", "title": "stephanstrange/bedcast", "detail": "Python · bed demand forecasting", "metric": "893 ★" },
-      { "source": "kaggle", "title": "Boosting against transformers", "detail": "Notebook · weekly admissions", "metric": "418 ▲" },
-      { "source": "hugging-face", "title": "eu-hospital-admissions", "detail": "Dataset · 11 countries, weekly", "metric": "1,207 ↓" },
-      { "source": "github", "title": "stephanstrange/time-split", "detail": "Python · cross validation for time series", "metric": "214 ★" },
-      { "source": "hugging-face", "title": "bedcast-dashboard", "detail": "Space · forecasts by region", "metric": "41 ♥" },
-      { "source": "arxiv", "title": "Probabilistic ICU occupancy", "detail": "Paper · arXiv preprint", "metric": "2025" },
-      { "source": "kaggle", "title": "Sepsis early warning", "detail": "Competition · 52nd of 2,306 teams", "metric": "Top 3%" }
+      {
+        "source": "kaggle",
+        "title": "Hospital bed demand forecast",
+        "detail": "Competition · 14th of 1,912 teams",
+        "metric": "Top 1%"
+      },
+      {
+        "source": "github",
+        "title": "stephanstrange/bedcast",
+        "detail": "Python · bed demand forecasting",
+        "metric": "893 ★"
+      },
+      {
+        "source": "kaggle",
+        "title": "Boosting against transformers",
+        "detail": "Notebook · weekly admissions",
+        "metric": "418 ▲"
+      },
+      {
+        "source": "hugging-face",
+        "title": "eu-hospital-admissions",
+        "detail": "Dataset · 11 countries, weekly",
+        "metric": "1,207 ↓"
+      },
+      {
+        "source": "github",
+        "title": "stephanstrange/time-split",
+        "detail": "Python · cross validation for time series",
+        "metric": "214 ★"
+      },
+      {
+        "source": "hugging-face",
+        "title": "bedcast-dashboard",
+        "detail": "Space · forecasts by region",
+        "metric": "41 ♥"
+      },
+      {
+        "source": "arxiv",
+        "title": "Probabilistic ICU occupancy",
+        "detail": "Paper · arXiv preprint",
+        "metric": "2025"
+      },
+      {
+        "source": "kaggle",
+        "title": "Sepsis early warning",
+        "detail": "Competition · 52nd of 2,306 teams",
+        "metric": "Top 3%"
+      }
     ],
     "featured": {
       "source": "kaggle",
-      "path": ["Competitions"],
+      "path": [
+        "Competitions"
+      ],
       "title": "Hospital bed demand forecast",
-      "tags": ["Time series", "Tabular", "LightGBM", "Python"],
-      "stats": [ { "value": "14th", "label": "of 1,912 teams" }, { "value": "0.0817", "label": "final RMSLE" }, { "value": "41", "label": "submissions" } ],
+      "tags": [
+        "Time series",
+        "Tabular",
+        "LightGBM",
+        "Python"
+      ],
+      "stats": [
+        {
+          "value": "14th",
+          "label": "of 1,912 teams"
+        },
+        {
+          "value": "0.0817",
+          "label": "final RMSLE"
+        },
+        {
+          "value": "41",
+          "label": "submissions"
+        }
+      ],
       "text": "The final blend used a small temporal fusion transformer; the full one did not fit in 8 GB, so it never ran.",
       "table": {
-        "columns": ["Model", "RMSLE, lower is better"],
+        "columns": [
+          "Model",
+          "RMSLE, lower is better"
+        ],
         "rows": [
-          { "label": "Blend, final", "value": "0.0817", "bar": 41 },
-          { "label": "LightGBM", "value": "0.0874", "bar": 44 },
-          { "label": "Small TFT", "value": "0.0902", "bar": 45 },
-          { "label": "ARIMA", "value": "0.1135", "bar": 57 },
-          { "label": "Prophet", "value": "0.1187", "bar": 59 },
-          { "label": "Seasonal baseline", "value": "0.1240", "bar": 62 }
+          {
+            "label": "Blend, final",
+            "value": "0.0817",
+            "bar": 41
+          },
+          {
+            "label": "LightGBM",
+            "value": "0.0874",
+            "bar": 44
+          },
+          {
+            "label": "Small TFT",
+            "value": "0.0902",
+            "bar": 45
+          },
+          {
+            "label": "ARIMA",
+            "value": "0.1135",
+            "bar": 57
+          },
+          {
+            "label": "Prophet",
+            "value": "0.1187",
+            "bar": 59
+          },
+          {
+            "label": "Seasonal baseline",
+            "value": "0.1240",
+            "bar": 62
+          }
         ]
       }
     }
   },
   "compare": {
     "todayGb": 8,
-    "today": { "label": "Laptop RTX 3070, today", "value": "8 GB, small transformers only" },
-    "funded": { "label": "RTX 4090, funded", "value": "24 GB, the full forecast model" }
+    "today": {
+      "label": "Laptop RTX 3070, today",
+      "value": "8 GB, small transformers only"
+    },
+    "funded": {
+      "label": "RTX 4090, funded",
+      "value": "24 GB, the full forecast model"
+    }
   },
   "plan": {
     "intro": "Three jobs that do not fit in 8 GB today, run on one card at Stephan's desk.",
-    "output": { "label": "Dashboard", "icon": "hugging-face" },
+    "output": {
+      "label": "Dashboard",
+      "icon": "hugging-face"
+    },
     "jobs": [
-      { "title": "Train the full forecast model", "detail": "A temporal fusion transformer on 11 countries of weekly admissions.", "lane": "Forecast", "meta": "11 countries", "icon": "pytorch" },
-      { "title": "Re-run forecasts every Monday", "detail": "A new week of data in, a new forecast for each region out.", "lane": "Weekly run", "meta": "Mondays", "icon": "ui:calendar" },
-      { "title": "Score every model the same way", "detail": "Each run logged to Weights & Biases against the same 12 test weeks.", "lane": "Scores", "meta": "12 weeks", "icon": "wandb" }
+      {
+        "title": "Train the full forecast model",
+        "detail": "A temporal fusion transformer on 11 countries of weekly admissions.",
+        "lane": "Forecast",
+        "meta": "11 countries",
+        "icon": "pytorch"
+      },
+      {
+        "title": "Re-run forecasts every Monday",
+        "detail": "A new week of data in, a new forecast for each region out.",
+        "lane": "Weekly run",
+        "meta": "Mondays",
+        "icon": "ui:calendar"
+      },
+      {
+        "title": "Score every model the same way",
+        "detail": "Each run logged to Weights & Biases against the same 12 test weeks.",
+        "lane": "Scores",
+        "meta": "12 weeks",
+        "icon": "wandb"
+      }
     ]
   },
   "writing": {
     "title": "Stephan's papers and notebooks",
     "items": [
-      { "source": "arxiv", "title": "Probabilistic ICU occupancy forecasts", "kind": "2025", "detail": "Preprint with the bedcast forecasts for 11 countries." },
-      { "source": "kaggle", "title": "Boosting against transformers", "kind": "Notebook", "detail": "The notebook behind the competition finish." },
-      { "source": "jupyter", "title": "Cross validation for time series", "kind": "Tutorial", "detail": "Why a random split lies about forecasts." }
+      {
+        "source": "arxiv",
+        "title": "Probabilistic ICU occupancy forecasts",
+        "kind": "2025",
+        "detail": "Preprint with the bedcast forecasts for 11 countries."
+      },
+      {
+        "source": "kaggle",
+        "title": "Boosting against transformers",
+        "kind": "Notebook",
+        "detail": "The notebook behind the competition finish."
+      },
+      {
+        "source": "jupyter",
+        "title": "Cross validation for time series",
+        "kind": "Tutorial",
+        "detail": "Why a random split lies about forecasts."
+      }
     ],
     "chart": {
-      "source": "wandb", "repo": "sstrange / bedcast", "title": "Error by model, 12 test weeks", "min": 0.06, "max": 0.14, "from": "Week 1", "to": "Week 12",
+      "source": "wandb",
+      "repo": "sstrange / bedcast",
+      "title": "Error by model, 12 test weeks",
+      "min": 0.06,
+      "max": 0.14,
+      "from": "Week 1",
+      "to": "Week 12",
       "series": [
-        { "label": "Blend", "values": [0.071, 0.074, 0.079, 0.077, 0.083, 0.08, 0.085, 0.082, 0.086, 0.084, 0.088, 0.0817] },
-        { "label": "LightGBM", "values": [0.076, 0.079, 0.084, 0.083, 0.089, 0.086, 0.091, 0.088, 0.092, 0.09, 0.093, 0.0874] },
-        { "label": "Small TFT", "values": [0.082, 0.085, 0.088, 0.087, 0.092, 0.09, 0.094, 0.092, 0.095, 0.093, 0.096, 0.0902] },
-        { "label": "Seasonal", "values": [0.104, 0.109, 0.114, 0.112, 0.118, 0.116, 0.121, 0.119, 0.125, 0.122, 0.127, 0.124] }
+        {
+          "label": "Blend",
+          "values": [
+            0.071,
+            0.074,
+            0.079,
+            0.077,
+            0.083,
+            0.08,
+            0.085,
+            0.082,
+            0.086,
+            0.084,
+            0.088,
+            0.0817
+          ]
+        },
+        {
+          "label": "LightGBM",
+          "values": [
+            0.076,
+            0.079,
+            0.084,
+            0.083,
+            0.089,
+            0.086,
+            0.091,
+            0.088,
+            0.092,
+            0.09,
+            0.093,
+            0.0874
+          ]
+        },
+        {
+          "label": "Small TFT",
+          "values": [
+            0.082,
+            0.085,
+            0.088,
+            0.087,
+            0.092,
+            0.09,
+            0.094,
+            0.092,
+            0.095,
+            0.093,
+            0.096,
+            0.0902
+          ]
+        },
+        {
+          "label": "Seasonal",
+          "values": [
+            0.104,
+            0.109,
+            0.114,
+            0.112,
+            0.118,
+            0.116,
+            0.121,
+            0.119,
+            0.125,
+            0.122,
+            0.127,
+            0.124
+          ]
+        }
       ]
     }
   }

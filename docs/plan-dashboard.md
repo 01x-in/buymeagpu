@@ -16,15 +16,17 @@ It lacks:
 
 ## 2. Routes
 
-The dashboard becomes four pages under one side nav: Overview, Payments, Your page, Payouts.
+The dashboard becomes five pages under one side nav: Overview, Payments, Your card, Your page, Payouts.
 
 | Path | Kind | What it does |
 |---|---|---|
-| `/dashboard` | page, signed in | Overview: the goal and its progress, four figures, the last 30 days, the latest five chip-ins, what needs attention (payouts off, a dispute). The card picker and the badge stay here. |
+| `/dashboard` | page, signed in | Overview: the goal and its progress, four figures, the last 30 days, the latest five chip-ins, what needs attention (payouts off, a dispute), and a Change card link to Your card. The badge stays here; the card picker moves to Your card. |
 | `/dashboard/payments` | page, signed in | Every chip-in across all of the owner's goals, newest first. Filters by status (`?status=succeeded\|refunded\|disputed`), a search on name and note (`?q=`), 25 a page with a cursor (`?before=<created_at>:<id>`). |
 | `/dashboard/payments/:id` | page, signed in | One chip-in: amount, what it covered of the card, status, time, the note, the hide-note switch, "Open in Stripe". On a wide screen it opens as a side panel over the list. |
 | `POST /dashboard/payments/:id` | form action | `intent=hide-note` or `intent=show-note`. |
 | `/dashboard/payments.csv` | resource, signed in | The same rows as the list, filters applied, as CSV: date, name, note, amount, status, payment id. `Content-Disposition: attachment`. |
+| `/dashboard/card` | page, signed in | Your card (decided 2026-12-11: its own page, not part of the editor): the current card with what is raised, and the catalog with today's prices, each card showing how funded the owner would be at its price. Picking one asks in place: "Switch your goal to the RTX 5090? Your goal becomes $1,999. The $1,016 already raised stays." |
+| `POST /dashboard/card` | form action | `gpuId`: sets the active goal's card and target to today's price (the existing `/dashboard` action moves here). |
 | `/dashboard/page` | page, signed in | The profile editor (`plan-profile-editor.md`). |
 | `/dashboard/payouts` | page, signed in | Country, Stripe status (charges on, payouts on), what Stripe still needs, and "Open Stripe dashboard". |
 | `POST /dashboard/stripe/login` | action | Creates a one-time Express login link (`stripe.accounts.createLoginLink`) and redirects to it. Links expire after a few minutes, so they are made per click, never stored or rendered into the page. |
@@ -73,7 +75,8 @@ Test-first (Vitest in the Workers pool), committed with the story id, on `milest
 |---|---|---|
 | D-01 | Payments repo | `listContributions(userId, { status, q, before, limit })`, `getContribution(userId, id)`, `setNoteHidden(userId, id, hidden)`, `dashboardFigures(userId)`; tests prove another user's rows are never returned and the cursor never skips or repeats a row. |
 | D-02 | Migration | `0005` carries `note_hidden` and the `(goal_id, created_at, id)` index; the migration check passes. |
-| D-03 | Overview | `/dashboard` with the figures, the 30-day chart, the latest five, the attention notices; the card picker and badge kept; route tests for empty, payouts off, a dispute. |
+| D-03 | Overview | `/dashboard` with the figures, the 30-day chart, the latest five, the attention notices; the badge kept; route tests for empty, payouts off, a dispute. |
+| D-03b | Your card | `/dashboard/card` and its action, moved from `/dashboard`; the confirm step; route tests for switching, the raised amount kept, a card no longer in the catalog. |
 | D-04 | Payments list and detail | `/dashboard/payments` with filters, search, paging, the detail panel and the hide-note action; 404 on someone else's id. |
 | D-05 | CSV export | `/dashboard/payments.csv` with the filters; values that start with `=`, `+`, `-` or `@` are prefixed with `'` so a spreadsheet never runs a supporter's note as a formula. |
 | D-06 | Stripe login link | `POST /dashboard/stripe/login` with the Stripe gateway faked in tests; refused when the owner has no Express account. |

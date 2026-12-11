@@ -1,5 +1,7 @@
 // The owner's dashboard prototype: overview, payments, payouts. Demo data: Dr Stephan Strange's goal
 // (data/strange.json) and 39 chip-ins made up to match it (37 paid summing to its $1,016, one refunded, one disputed).
+import { CATALOG, withPickedCard } from './catalog.js';
+
 const NOW = Date.UTC(2026, 11, 11, 18, 0);
 const DAY = 86400000;
 const PAGE = 12;
@@ -55,6 +57,7 @@ function overview() {
   const pct = Math.round((raised / g.priceCents) * 100);
   $('#ov-handle').textContent = profile.handle;
   $('#goal-name').textContent = g.gpuName;
+  $('#goal-maker').src = `../prototype/assets/icons/${g.maker || 'nvidia'}.svg`;
   $('#goal-sub').textContent = `${g.vramGb} GB · price checked today · lowest in 30 days ${usd(g.priceCents)}`;
   $('#goal-raised').textContent = usd(raised);
   $('#goal-price').textContent = usd(g.priceCents);
@@ -186,6 +189,43 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// ---- your card: the catalog, and a switch confirmed in place
+const makerIcon = (m) => el('span', { class: 'tile' }, el('img', { src: `../prototype/assets/icons/${m}.svg`, alt: m === 'amd' ? 'AMD' : 'NVIDIA' }));
+function cardPage() {
+  const g = profile.goal;
+  const raised = rows.filter((r) => r.status === 'succeeded').reduce((n, r) => n + r.amount, 0);
+  const pct = Math.round((raised / g.priceCents) * 100);
+  $('#current').replaceChildren(
+    el('div', { class: 'current__top' }, el('div', { class: 'goal__card' }, makerIcon(g.maker || 'nvidia'), el('div', {}, el('b', {}, g.gpuName), el('small', {}, `${g.vramGb} GB · ${usd(g.priceCents)} today`))), el('span', { class: 'badge' }, 'Current card')),
+    el('div', { class: 'goal__nums' }, el('span', {}, el('b', { class: 'mono' }, usd(raised)), ' raised of ', el('span', { class: 'mono' }, usd(g.priceCents))), el('span', {}, `${pct}% funded`)),
+    el('div', { class: 'bar-track', role: 'img', 'aria-label': `${pct}% funded` }, el('i', { style: `width:${Math.min(100, pct)}%` })));
+  $('#catalog-count').textContent = `${CATALOG.length} cards`;
+  $('#catalog').replaceChildren(...CATALOG.map((c) => {
+    const current = c.gpuName === g.gpuName;
+    return el('li', { class: current ? 'is-current' : null }, makerIcon(c.maker),
+      el('div', {}, el('b', {}, c.gpuName), el('small', {}, `${c.vramGb} GB · ${raised >= c.priceCents ? 'already covered by what you raised' : `${Math.round((raised / c.priceCents) * 100)}% funded at this price`}`)),
+      el('div', { class: 'act' }, el('span', { class: 'price' }, usd(c.priceCents)),
+        current ? el('span', { class: 'badge' }, 'Current') : el('button', { type: 'button', class: 'btn btn--quiet btn--sm', 'aria-label': `Set the ${c.gpuName} as my goal`, onclick: (e) => askSwitch(c, raised, e.currentTarget) }, 'Set as my goal')));
+  }));
+}
+function askSwitch(c, raised, from) {
+  const box = $('#confirm');
+  const done = () => { box.hidden = true; from?.focus(); };
+  box.replaceChildren(
+    el('h2', { id: 'confirm-h' }, `Switch your goal to the ${c.gpuName}?`),
+    el('p', {}, `Your goal becomes ${usd(c.priceCents)} (${c.vramGb} GB). The ${usd(raised)} already raised stays yours and counts toward it. Your page and badge change at once.`),
+    el('div', { class: 'row' },
+      el('button', { type: 'button', class: 'btn btn--primary', onclick: () => {
+        localStorage.setItem(`bmag-card-${profile.handle}`, c.id);
+        const { id: _id, ...rest } = c; profile.goal = { ...profile.goal, ...rest };
+        box.hidden = true; overview(); cardPage(); $('#current').setAttribute('tabindex', '-1'); $('#current').focus();
+      } }, `Switch to the ${c.shortName}`),
+      el('button', { type: 'button', class: 'btn btn--quiet', onclick: done }, `Keep the ${profile.goal.shortName}`)));
+  box.hidden = false;
+  box.scrollIntoView({ block: 'nearest' });
+  box.querySelector('.btn--primary').focus();
+}
+
 // ---- payouts
 function stripeLogin() {
   $('#stripe-login-note').textContent = 'In the app, this asks Stripe for a one-time login link and opens your Stripe Express dashboard in a new tab.';
@@ -197,16 +237,16 @@ $('#stripe-login').addEventListener('click', stripeLogin);
 // ---- tabs from the address
 function go(tab) { if (location.hash !== `#${tab}`) location.hash = tab; else show(); }
 function show() {
-  const tab = ['overview', 'payments', 'payouts'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+  const tab = ['overview', 'payments', 'card', 'payouts'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== `view-${tab}`; });
   document.querySelectorAll('.side [data-tab]').forEach((a) => { const on = a.dataset.tab === tab; a.classList.toggle('is-on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  document.title = `${tab[0].toUpperCase()}${tab.slice(1)} | Buy me a GPU`;
+  document.title = `${{ overview: 'Overview', payments: 'Payments', card: 'Your card', payouts: 'Payouts' }[tab]} | Buy me a GPU`;
   $('#main').focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', show);
 
-profile = await (await fetch('data/strange.json')).json();
+profile = withPickedCard(await (await fetch('data/strange.json')).json());
 hidden = new Set(JSON.parse(localStorage.getItem(`bmag-hidden-${profile.handle}`) || '[]'));
 rows = makeRows(profile);
-overview(); payments(); show();
+overview(); payments(); cardPage(); show();

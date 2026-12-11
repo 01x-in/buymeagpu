@@ -11,7 +11,8 @@ The prototype's split holds in the app:
 
 | Owned by | Fields | Where it comes from |
 |---|---|---|
-| The system | handle, name, avatar, the card, price, raised, supporters, the latest chip-ins | `profiles`, `users`, `goals`, `gpus`, `contributions`; never typed into the editor |
+| The owner, stored outside the document | first name, last name, the page link (handle) | `users.first_name`, `users.last_name` (Clerk's own `firstName` and `lastName`, kept in step), `profiles.handle`; edited in the editor's About you section |
+| The system | avatar, the card, price, raised, supporters, the latest chip-ins | `users`, `goals`, `gpus`, `contributions`; the card is picked on the dashboard's Your card page, never in the editor |
 | The owner | role, lead line, linked accounts, projects, the statement, the plan, papers and the chart | one JSON document per profile, written by the editor |
 | Buy me a GPU | the payout sentence, the close | the template |
 
@@ -64,12 +65,17 @@ Migration `0005_profile_pages.sql`: create the table, add the column. Backward c
 
 ### The document
 
-`app/lib/profile-document.ts`: a Zod schema ported from `profile_prototype/profile.schema.json`, minus the system-owned fields (handle, name, goal, supporters). Limits stay as in the prototype, because they are what keep each section inside one screen. Extra rules the prototype did not enforce:
+`app/lib/profile-document.ts`: a Zod schema ported from `profile_prototype/profile.schema.json`, minus the fields stored elsewhere (handle, first and last name, goal, supporters). Limits stay as in the prototype, because they are what keep each section inside one screen. Extra rules the prototype did not enforce:
 
 - Plain text only in every field. Escaped on output (React does this); no markdown, no HTML.
 - Link URLs must be `https:` and match the service's own host (`github.com/<login>`, `huggingface.co/<user>`, `kaggle.com/<user>`, `scholar.google.com/...`, `orcid.org/...`, `linkedin.com/in/...`, `arxiv.org/abs/...`). No free links: a profile page must not become a phishing page that looks like ours.
 - Numbers in the chart and table are finite and bounded; series 2 to 12 points.
 - `ProfileDocument` is `.strict()`: unknown keys are refused, not stored.
+
+### Names and the page link (decided 2026-12-11)
+
+- **First name and last name** replace one name field. The first name is used alone in headings and lines ("Stephan's projects"); both together in the page title and the hero. They live on `users` (`first_name`, `last_name`, replacing `name`), so the sign-in dialog, the dashboard and the profile agree, and are written back to Clerk.
+- **Page link** is the editor's label for the handle. Changing it runs the same checks as claiming one (reserved words, length, taken). The old link redirects to the new one for 90 days, so README badges and shared links keep working (`handle_redirects` table: `old_handle`, `user_id`, `expires_at`).
 
 ## 4. Saving and publishing
 
@@ -92,7 +98,7 @@ Migration `0005_profile_pages.sql`: create the table, add the column. Backward c
 
 Built from `profile_prototype/editor.html` as React:
 
-- The section cards, the "On page" switches, the repeatable lists (add, move, remove, open), character counts from the Zod limits, the card picker from `gpus` (picking a card changes the goal, as `/dashboard` does today), the read-only supporters list with a "Hide note" toggle.
+- The section cards, the "On page" switches, the repeatable lists (add, move, remove, open), character counts from the Zod limits (the card picker moved to the dashboard's Your card page, decided 2026-12-11; the goal, as `/dashboard` does today), the read-only supporters list with a "Hide note" toggle.
 - Focus in a section scrolls the preview to it. Desktop and phone preview widths.
 - **Start from a template:** a new owner picks Student, Engineer, Data scientist or Researcher. The template switches on the sections that role usually fills and shows hint text in the empty fields. It never fills in example content; the four prototype personas stay demos only.
 - `/dashboard` gets an "Edit your page" link and shows "Unpublished changes" when the draft differs.
@@ -120,7 +126,7 @@ Each story is test-first (Vitest in the Workers pool), committed with its id, on
 | P-04 | Public page | `/:handle` uses `ProfilePage`; existing goal-page and payment tests still pass; Playwright: a published profile shows its sections and the chip-in still reaches Stripe test Checkout. |
 | P-05 | Kit assets | The kit subset and icons in `public/`; a test that every asset the components reference exists; page weight checked. |
 | P-06 | Editor actions | `/dashboard/page` loader and the save, publish and discard actions; signed-out gets the sign-in dialog; another user's draft is never readable; 409 and 422 as Problem Details. |
-| P-07 | Editor UI | The form, lists, switches, counts, card picker, hide-note toggle, autosave and status line; component tests for add, move, remove and the limits. |
+| P-07 | Editor UI | The form (first and last name, role, page link, lead), lists, switches, counts, hide-note toggle, autosave and status line; component tests for add, move, remove and the limits. |
 | P-08 | Live preview | `/dashboard/page/preview` and the `postMessage` bridge (origin checked both ways); desktop and phone widths; focus scrolls the preview. |
 | P-09 | Role templates | The four starting templates with hint text; picking one on an empty profile switches sections on. |
 | P-10 | Dashboard link and end-to-end | "Edit your page" on `/dashboard`; Playwright: sign in, edit, publish, see the change on `/:handle`. |

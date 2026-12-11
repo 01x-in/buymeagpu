@@ -1,17 +1,8 @@
 // The profile editor prototype: one form per section of profile.schema.json, and a live preview
 // rendered in the browser by the same template.mjs that builds the pages.
 import { render } from './template.mjs';
+import { withPickedCard } from './catalog.js';
 
-const CATALOG = [
-  { id: 'rtx-5090', maker: 'nvidia', gpuName: 'GeForce RTX 5090', shortName: 'RTX 5090', vramGb: 32, priceCents: 199900 },
-  { id: 'rtx-4090', maker: 'nvidia', gpuName: 'GeForce RTX 4090', shortName: 'RTX 4090', vramGb: 24, priceCents: 159900 },
-  { id: 'rtx-5080', maker: 'nvidia', gpuName: 'GeForce RTX 5080', shortName: 'RTX 5080', vramGb: 16, priceCents: 99900 },
-  { id: 'rx-7900-xtx', maker: 'amd', gpuName: 'Radeon RX 7900 XTX', shortName: 'RX 7900 XTX', vramGb: 24, priceCents: 99900 },
-  { id: 'rtx-5070-ti', maker: 'nvidia', gpuName: 'GeForce RTX 5070 Ti', shortName: 'RTX 5070 Ti', vramGb: 16, priceCents: 74900 },
-  { id: 'rx-9070-xt', maker: 'amd', gpuName: 'Radeon RX 9070 XT', shortName: 'RX 9070 XT', vramGb: 16, priceCents: 59900 },
-  { id: 'rtx-5070', maker: 'nvidia', gpuName: 'GeForce RTX 5070', shortName: 'RTX 5070', vramGb: 12, priceCents: 54900 },
-  { id: 'rtx-5060-ti', maker: 'nvidia', gpuName: 'GeForce RTX 5060 Ti', shortName: 'RTX 5060 Ti', vramGb: 16, priceCents: 42900 },
-];
 const SOURCES = [['github', 'GitHub'], ['hugging-face', 'Hugging Face'], ['kaggle', 'Kaggle'], ['arxiv', 'arXiv'], ['googlescholar', 'Google Scholar'], ['orcid', 'ORCID'], ['linkedin', 'LinkedIn'], ['wandb', 'Weights & Biases'], ['googlecolab', 'Google Colab'], ['jupyter', 'Jupyter'], ['docker', 'Docker'], ['youtube', 'YouTube'], ['pytorch', 'PyTorch']];
 const GLYPHS = [['ui:calendar', 'Calendar'], ['ui:gauge', 'Gauge'], ['ui:server', 'Server'], ['ui:tags', 'Tags'], ['ui:bot', 'Robot'], ['ui:zap', 'Energy'], ['ui:cpu', 'Chip']];
 const ICON_FILE = { github: 'github', 'hugging-face': 'hugging-face', kaggle: 'kaggle', arxiv: 'arxiv', googlescholar: 'googlescholar', orcid: 'orcid', linkedin: 'linkedin', wandb: 'wandb', googlecolab: 'googlecolab', jupyter: 'jupyter', docker: 'docker', youtube: 'youtube', pytorch: 'pytorch' };
@@ -106,20 +97,12 @@ function move(path, i, d) { const a = get(path); [a[i], a[i + d]] = [a[i + d], a
 // ---- the sections, in the order the page shows them; target is the section id on the page
 const SECTIONS = [
   { key: 'basics', name: 'About you', target: 'top', help: 'The top of your page.', build: () => [
-    row('row2', field('name', 'Name', { max: 40 }), field('role', 'Role', { max: 40, placeholder: 'Data scientist' })),
-    row('row2', field('handle', 'Page address', { prefix: 'buymeagpu.com/', help: 'Letters, numbers and dashes.' }), field('firstName', 'First name in headings', { max: 20, placeholder: 'From your name' })),
+    row('row2', field('firstName', 'First name', { max: 20, help: 'Used alone in headings.' }), field('lastName', 'Last name', { max: 24 })),
+    field('role', 'Role', { max: 40, placeholder: 'Data scientist' }),
+    field('handle', 'Page link', { prefix: 'buymeagpu.com/', help: 'Letters, numbers and dashes. Your old link keeps working for 90 days after a change.' }),
     field('lead', 'What you work on, and on what today', { kind: 'area', max: 200, help: 'One or two sentences. The page adds where the money goes.' }),
     field('pronoun', 'Pronoun in lines about you', { kind: 'select', options: [['their', 'their'], ['his', 'his'], ['her', 'her']] }),
   ] },
-  { key: 'goal', name: 'Your card', target: 'chip-in', help: 'Pick from the catalog. Prices are checked daily.', build: () => {
-    const cur = CATALOG.find((c) => c.gpuName === state.goal?.gpuName)?.id;
-    return [
-      h('div', { class: 'gpus', role: 'radiogroup', 'aria-label': 'Card' }, CATALOG.map((c) => h('label', { class: 'gpu' },
-        h('input', { type: 'radio', name: 'gpu', value: c.id, checked: c.id === cur, onchange: () => { state.goal = { ...state.goal, ...c, id: undefined }; delete state.goal.id; changed(); } }),
-        h('span', {}, h('b', {}, c.gpuName), h('small', {}, `${c.vramGb} GB`)), h('span', {}, `$${(c.priceCents / 100).toLocaleString('en-US')}`)))),
-      h('div', { class: 'lockline' }, `Raised so far: $${((state.goal?.raisedCents || 0) / 100).toLocaleString('en-US')} from ${state.goal?.supporters || 0} supporters. This comes from Stripe and stays with the card you pick.`),
-    ];
-  } },
   { key: 'links', name: 'Linked accounts', target: 'papers', help: 'The first three show beside your goal.', build: () => [
     list('links', { max: 6, title: (l) => l.label, addLabel: 'Link an account', blank: { source: 'github', label: '' },
       fields: (p) => row('row2', sourceSelect(`${p}.source`, 'Service'), field(`${p}.label`, 'Shown as', { max: 24 })) }),
@@ -247,7 +230,12 @@ form.addEventListener('focusin', (e) => {
 // ---- load, save, download
 async function load(handle) {
   const saved = localStorage.getItem(`bmag-draft-${handle}`);
-  state = saved ? JSON.parse(saved) : await (await fetch(`data/${handle}.json`)).json();
+  state = withPickedCard(saved ? JSON.parse(saved) : await (await fetch(`data/${handle}.json`)).json());
+  if (state.name && !state.firstName) { // a draft saved before the name was split
+    const [f, ...l] = state.name.replace(/^(Dr|Prof)\.?\s+/i, '').split(/\s+/);
+    state.firstName = f; state.lastName = l.join(' ');
+  }
+  delete state.name;
   for (const k of Object.keys(stash)) delete stash[k];
   openItems.clear();
   rebuild(); changed();

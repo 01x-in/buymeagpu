@@ -16,6 +16,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bar__logo { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 17px; color: inherit; text-decoration: none; }
 .bar__sep { color: var(--line-2); }
 .bar__title { font-weight: 500; }
+.bar__back { font-size: 14px; color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; }
+.bar__back:hover { color: var(--ink); }
 .bar__example { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .bar__example select { height: 36px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); color: var(--ink); }
 .bar__status { font-size: 13px; color: var(--muted); min-width: 120px; text-align: right; }
@@ -58,7 +60,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* fields */
 .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .row3 { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-.f { display: grid; gap: 6px; min-width: 0; }
+.f { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .f__top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; }
 .f__count { font: 400 12px var(--mono); color: var(--muted); }
 .f__count.is-over { color: var(--red); }

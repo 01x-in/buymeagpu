@@ -37,7 +37,8 @@ const PRONOUNS = ['their', 'his', 'her'];
 const AV = ['#e3f0c8', '#e6e9ef', '#f3e9d8', '#eceae4'];
 
 export function render(/** @type {any} */ p) {
-  const first = p.firstName || p.name.replace(/^(Dr|Prof)\.?\s+/i, '').split(/\s+/)[0];
+  const first = String(p.firstName || '').trim();
+  const fullName = [first, String(p.lastName || '').trim()].filter(Boolean).join(' ');
   const his = PRONOUNS.includes(p.pronoun) ? p.pronoun : 'their';
   const g = { ...p.goal, vramGb: num(p.goal.vramGb), priceCents: num(p.goal.priceCents, 1), raisedCents: num(p.goal.raisedCents), supporters: num(p.goal.supporters) };
   const pct = Math.round((g.raisedCents / g.priceCents) * 100);
@@ -51,7 +52,7 @@ export function render(/** @type {any} */ p) {
   <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
-        <h1 id="hero-h">${esc(p.name)}'s ${esc(g.shortName)} GPU fund</h1>
+        <h1 id="hero-h">${esc(fullName)}'s ${esc(g.shortName)} GPU fund</h1>
         <p class="hero__lead">${esc(p.lead)} Every dollar goes straight to ${his} Stripe account.</p>
         <div class="btn-row"><a class="btn btn--primary" href="#chip-in">Chip in for the GPU</a>${p.projects ? `<a class="btn btn--secondary" href="#work">See ${esc(first)}'s work</a>` : ''}</div>
         <p class="hero__proof">${esc(p.role)}. <span class="t-mono">${usd(g.raisedCents)}</span> of <span class="t-mono">${usd(g.priceCents)}</span> raised from ${g.supporters} supporters.</p>
@@ -264,10 +265,10 @@ export function render(/** @type {any} */ p) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(p.name)}: GPU fund for a ${esc(g.shortName)} | Buy me a GPU</title>
-<meta name="description" content="${esc(p.name)}, ${esc(p.role.toLowerCase())}, is raising ${usd(g.priceCents)} for a ${esc(g.gpuName)}. Chip in by card; the money goes straight to ${esc(first)}.">
+<title>${esc(fullName)}: GPU fund for a ${esc(g.shortName)} | Buy me a GPU</title>
+<meta name="description" content="${esc(fullName)}, ${esc(p.role.toLowerCase())}, is raising ${usd(g.priceCents)} for a ${esc(g.gpuName)}. Chip in by card; the money goes straight to ${esc(first)}.">
 <meta property="og:type" content="profile">
-<meta property="og:title" content="Help ${esc(p.name)} buy a ${esc(g.shortName)}">
+<meta property="og:title" content="Help ${esc(fullName)} buy a ${esc(g.shortName)}">
 <meta property="og:description" content="${usd(g.raisedCents)} of ${usd(g.priceCents)} raised for a ${esc(g.gpuName)}. Chip in by card.">
 <meta property="og:image" content="share-${esc(p.handle)}.jpg">
 <meta name="twitter:card" content="summary_large_image">
