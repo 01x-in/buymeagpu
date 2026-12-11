@@ -2,8 +2,9 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm"
 import type { AccountsRepo } from "~/server/accounts";
 import type { PaymentsRepo } from "~/server/payments";
 import type { PricesRepo } from "~/server/prices";
+import type { ProfilePagesRepo } from "~/server/profile-pages";
 import type { Db } from "./client";
-import { contributions, goals, gpus, priceChecks, profiles, users, webhookEvents, type Gpu } from "./schema";
+import { contributions, goals, gpus, priceChecks, profilePages, profiles, users, webhookEvents, type Gpu } from "./schema";
 
 export function d1AccountsRepo(db: Db): AccountsRepo {
   return {
@@ -212,5 +213,26 @@ export async function getDashboardData(db: Db, userId: string): Promise<Dashboar
     chargesEnabled: profile?.chargesEnabled ?? false,
     payoutsEnabled: profile?.payoutsEnabled ?? false,
     goal: goal ?? null,
+  };
+}
+
+export function d1ProfilePagesRepo(db: Db): ProfilePagesRepo {
+  return {
+    async find(userId) {
+      return (await db.select().from(profilePages).where(eq(profilePages.userId, userId)).get()) ?? null;
+    },
+    async insert(row) {
+      const inserted = await db.insert(profilePages).values(row).onConflictDoNothing().returning({ userId: profilePages.userId });
+      return inserted.length > 0;
+    },
+    async updateIfVersion(userId, expected, patch) {
+      // One conditional UPDATE: it changes the row only while nobody else has saved since `expected`.
+      const updated = await db
+        .update(profilePages)
+        .set(patch)
+        .where(and(eq(profilePages.userId, userId), eq(profilePages.version, expected)))
+        .returning({ userId: profilePages.userId });
+      return updated.length > 0;
+    },
   };
 }
