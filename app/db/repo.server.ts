@@ -1,11 +1,12 @@
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { AccountsRepo } from "~/server/accounts";
 import type { PaymentsRepo } from "~/server/payments";
 import type { PricesRepo } from "~/server/prices";
+import type { IdentityRepo } from "~/server/profile-editor";
 import type { ProfilePagesRepo } from "~/server/profile-pages";
 import type { ProfileViewRaw } from "~/server/profile-view";
 import type { Db } from "./client";
-import { contributions, goals, gpus, priceChecks, profilePages, profiles, users, webhookEvents, type Gpu } from "./schema";
+import { contributions, goals, gpus, handleRedirects, priceChecks, profilePages, profiles, users, webhookEvents, type Gpu } from "./schema";
 
 export function d1AccountsRepo(db: Db): AccountsRepo {
   return {
@@ -277,4 +278,60 @@ export async function getProfileView(db: Db, handle: string): Promise<(ProfileVi
       .limit(6),
   ]);
   return { ...row, publishedJson: row.publishedJson ?? null, supporters: supporters?.n ?? 0, latest };
+}
+
+export function d1IdentityRepo(db: Db): IdentityRepo {
+  return {
+    async find(userId) {
+      return (
+        (await db
+          .select({ handle: profiles.handle, title: users.title, firstName: users.firstName, lastName: users.lastName })
+          .from(profiles)
+          .innerJoin(users, eq(users.id, profiles.userId))
+          .where(eq(profiles.userId, userId))
+          .get()) ?? null
+      );
+    },
+    async saveNames(userId, names) {
+      await db.update(users).set(names).where(eq(users.id, userId));
+    },
+    async ownerOf(handle, now) {
+      const profile = await db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.handle, handle)).get();
+      if (profile) return profile.userId;
+      const redirect = await db
+        .select({ userId: handleRedirects.userId })
+        .from(handleRedirects)
+        .where(and(eq(handleRedirects.oldHandle, handle), gt(handleRedirects.expiresAt, now)))
+        .get();
+      return redirect?.userId ?? null;
+    },
+    async moveHandle(userId, from, to, redirectUntil) {
+      // One batch is one transaction in D1: the link moves and the old one starts redirecting together.
+      try {
+        await db.batch([
+          db.delete(handleRedirects).where(eq(handleRedirects.oldHandle, to)),
+          db.update(profiles).set({ handle: to }).where(eq(profiles.userId, userId)),
+          db
+            .insert(handleRedirects)
+            .values({ oldHandle: from, userId, expiresAt: redirectUntil })
+            .onConflictDoUpdate({ target: handleRedirects.oldHandle, set: { userId, expiresAt: redirectUntil } }),
+        ]);
+        return true;
+      } catch (err) {
+        if (err instanceof Error && /UNIQUE/i.test(err.message)) return false;
+        throw err;
+      }
+    },
+  };
+}
+
+/** The current page link of whoever an old, unexpired link belongs to, or null. */
+export async function findHandleRedirect(db: Db, oldHandle: string, now: number): Promise<string | null> {
+  const row = await db
+    .select({ handle: profiles.handle })
+    .from(handleRedirects)
+    .innerJoin(profiles, eq(profiles.userId, handleRedirects.userId))
+    .where(and(eq(handleRedirects.oldHandle, oldHandle), gt(handleRedirects.expiresAt, now)))
+    .get();
+  return row?.handle ?? null;
 }

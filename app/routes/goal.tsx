@@ -4,7 +4,7 @@ import { kitLinks, KIT_ROUTE } from "~/components/profile/kit";
 import { ProfilePage, type ProfilePageProps } from "~/components/profile/profile-page";
 import { fullName, shortCardName } from "~/components/profile/shared";
 import { getDb } from "~/db/client";
-import { d1PaymentsRepo, getProfileView } from "~/db/repo.server";
+import { d1PaymentsRepo, findHandleRedirect, getProfileView } from "~/db/repo.server";
 import { cleanHandle, formatUsd, SITE_ORIGIN } from "~/lib/goal";
 import { acceptsPayments, parseChipIn, startCheckout } from "~/server/payments";
 import { buildProfileView } from "~/server/profile-view";
@@ -51,8 +51,14 @@ export function goalMeta(d: GoalPageData): Route.MetaDescriptors {
 export async function loader({ params }: Route.LoaderArgs): Promise<GoalPageData> {
   const handle = cleanHandle(params.handle);
   if (handle !== params.handle) throw redirect(`/${handle}`);
-  const raw = await getProfileView(getDb(env.DB), handle);
-  if (!raw) throw data("Not found", { status: 404 });
+  const db = getDb(env.DB);
+  const raw = await getProfileView(db, handle);
+  if (!raw) {
+    // A page link that changed in the last 90 days still leads to its owner.
+    const moved = await findHandleRedirect(db, handle, Date.now());
+    if (moved) throw redirect(`/${moved}`, 301);
+    throw data("Not found", { status: 404 });
+  }
   return {
     ...buildProfileView(raw),
     acceptingPayments: acceptsPayments(raw) && isStripeConfigured(env),

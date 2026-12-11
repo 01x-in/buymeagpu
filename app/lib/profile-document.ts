@@ -41,7 +41,7 @@ export const PRONOUNS = ["their", "his", "her"] as const;
 const HIDDEN_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F‎‏‪-‮⁦-⁩]/;
 
 /** One line of plain text: runs of spaces and line breaks become one space, the ends are trimmed, then the limit applies. */
-function text(max: number): z.ZodType<string, string> {
+export function text(max: number): z.ZodType<string, string> {
   return z
     .string()
     .refine((s: string) => !HIDDEN_CHARACTERS.test(s), { error: "Remove the hidden characters from this text." })
