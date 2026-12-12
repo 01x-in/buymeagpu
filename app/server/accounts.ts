@@ -53,7 +53,10 @@ export async function claimHandle(repo: AccountsRepo, userId: string, input: str
   try {
     await repo.createProfile({ userId, handle: check.handle, createdAt: now });
   } catch (err) {
-    if (err instanceof Error && /UNIQUE/i.test(err.message)) return { ok: false, reason: "taken" };
+    if (err instanceof Error && /UNIQUE/i.test(err.message)) {
+      // The user_id rule means this person's other claim saved first; the handle rule means someone else has it.
+      return { ok: false, reason: /profiles\.user_id/.test(err.message) ? "already-has-handle" : "taken" };
+    }
     throw err;
   }
   return { ok: true, handle: check.handle };
@@ -77,6 +80,14 @@ export async function chooseGoal(repo: AccountsRepo, userId: string, gpuId: stri
         createdAt: now,
         fundedAt: null,
       };
-  await repo.upsertActiveGoal(row);
+  try {
+    await repo.upsertActiveGoal(row);
+  } catch (err) {
+    // Another submission saved this person's first goal after we looked: update that one instead.
+    if (current || !(err instanceof Error) || !/UNIQUE/i.test(err.message)) throw err;
+    const saved = await repo.findActiveGoal(userId);
+    if (!saved) throw err;
+    await repo.upsertActiveGoal({ ...saved, gpuId: gpu.id, targetCents: gpu.currentPriceCents });
+  }
   return { ok: true, gpuId: gpu.id };
 }

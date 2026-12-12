@@ -14,6 +14,7 @@ function memoryRepo(gpuIds: string[] = ["rtx-5090", "rx-7900-xtx"]): AccountsRep
     async findProfileByUser(userId) { return profiles.get(userId) ?? null; },
     async findProfileByHandle(handle) { return [...profiles.values()].find((p) => p.handle === handle) ?? null; },
     async createProfile(row) {
+      if (profiles.has(row.userId)) throw new Error("UNIQUE constraint failed: profiles.user_id");
       if ([...profiles.values()].some((p) => p.handle === row.handle)) throw new Error("UNIQUE constraint failed: profiles.handle");
       profiles.set(row.userId, row);
     },
@@ -21,9 +22,14 @@ function memoryRepo(gpuIds: string[] = ["rtx-5090", "rx-7900-xtx"]): AccountsRep
       return gpuIds.includes(gpuId) ? { id: gpuId, currentPriceCents: prices[gpuId] ?? 50_000 } : null;
     },
     async findActiveGoal(userId) { return goals.find((g) => g.userId === userId && g.status === "active") ?? null; },
+    // Like D1: an upsert on the goal's id, and the partial unique index allows one active goal per user.
     async upsertActiveGoal(row) {
-      const i = goals.findIndex((g) => g.userId === row.userId && g.status === "active");
-      if (i >= 0) goals[i] = row; else goals.push(row);
+      const same = goals.findIndex((g) => g.id === row.id);
+      if (same >= 0) { goals[same] = { ...goals[same]!, gpuId: row.gpuId, targetCents: row.targetCents }; return; }
+      if (goals.some((g) => g.userId === row.userId && g.status === "active")) {
+        throw new Error("UNIQUE constraint failed: index 'goals_one_active_per_user'");
+      }
+      goals.push(row);
     },
   };
 }
@@ -78,6 +84,13 @@ describe("claimHandle", () => {
     expect(await claimHandle(repo, "user_1", "tina2", NOW)).toEqual({ ok: false, reason: "already-has-handle" });
   });
 
+  it("says already-has-handle, not taken, when the same person's two claims race", async () => {
+    await claimHandle(repo, "user_1", "tina", NOW);
+    // The second claim checked before the first one saved, so it never saw the profile.
+    const racing: AccountsRepo = { ...repo, findProfileByUser: async () => null };
+    expect(await claimHandle(racing, "user_1", "tina-two", NOW)).toEqual({ ok: false, reason: "already-has-handle" });
+  });
+
   it("refuses a user that does not exist", async () => {
     expect(await claimHandle(repo, "user_x", "tina", NOW)).toEqual({ ok: false, reason: "no-user" });
   });
@@ -106,6 +119,20 @@ describe("chooseGoal", () => {
     await chooseGoal(repo, "user_1", "rx-7900-xtx", NOW + 1);
     expect(repo.goals).toHaveLength(1);
     expect(repo.goals[0]).toMatchObject({ gpuId: "rx-7900-xtx", targetCents: 99_900, raisedCents: 12_400 });
+  });
+
+  it("updates the goal saved by a racing first submission instead of failing", async () => {
+    await claimHandle(repo, "user_1", "tina", NOW);
+    await chooseGoal(repo, "user_1", "rtx-5090", NOW);
+    // The second submission looked before the first one saved, so it tries to insert a second active goal.
+    let first = true;
+    const racing: AccountsRepo = {
+      ...repo,
+      findActiveGoal: async (userId) => (first ? ((first = false), null) : repo.findActiveGoal(userId)),
+    };
+    expect(await chooseGoal(racing, "user_1", "rx-7900-xtx", NOW + 1)).toEqual({ ok: true, gpuId: "rx-7900-xtx" });
+    expect(repo.goals).toHaveLength(1);
+    expect(repo.goals[0]).toMatchObject({ gpuId: "rx-7900-xtx", targetCents: 99_900 });
   });
 
   it("refuses a card that is not in the catalog", async () => {
