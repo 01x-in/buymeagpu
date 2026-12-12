@@ -8,6 +8,8 @@ export default [
   route("dashboard/stripe/:step", "routes/dashboard.stripe.ts"),
   route("api/stripe/webhook", "routes/api.stripe.webhook.ts"),
   route("healthz", "routes/healthz.ts"),
+  route("badge/:file", "routes/badge.ts"),
+  route("og/:file", "routes/og.tsx"),
   // Public goal pages: keep these last, every reserved handle above them.
   route(":handle", "routes/goal.tsx"),
   route(":handle/thanks", "routes/goal-thanks.tsx"),

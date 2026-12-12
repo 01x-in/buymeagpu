@@ -33,6 +33,10 @@ export function meta({ loaderData: d }: Route.MetaArgs): Route.MetaDescriptors {
     { name: "description", content: `${d.handle} is raising ${formatUsd(d.targetCents)} for a ${d.gpuName}. Anyone can chip in.` },
     { property: "og:title", content: `Help ${d.handle} buy a ${d.gpuName}` },
     { property: "og:url", content: `${SITE_ORIGIN}/${d.handle}` },
+    { property: "og:image", content: `${SITE_ORIGIN}/og/${d.handle}.png` },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
+    { name: "twitter:card", content: "summary_large_image" },
     { tagName: "link", rel: "canonical", href: `${SITE_ORIGIN}/${d.handle}` },
   ];
 }

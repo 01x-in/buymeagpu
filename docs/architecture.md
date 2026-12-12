@@ -246,8 +246,8 @@ Decision needed (section 12). The proposed default: the goal follows `current_pr
 
 ## 8. Badge and share images
 
-- `/badge/<handle>.svg`: a small SVG with the card name and percent funded. Response headers: `Content-Type: image/svg+xml`, `Cache-Control: public, max-age=300`. Cached in the Workers Cache API; the cache entry is dropped when a contribution succeeds.
-- `/og/<handle>.png`: 1200x630, the card, the progress bar and the handle. Cached the same way. The landing page uses the static `share.jpg`.
+- `/badge/<handle>.svg`: a small SVG with the card name and percent funded. Response headers: `Content-Type: image/svg+xml`, `Cache-Control: public, max-age=300`. Cached in the Workers Cache API for 5 minutes, so a new contribution shows within 5 minutes; no purge on each payment. An unknown handle still gets a 200 "no goal yet" badge, so a README never shows a broken image.
+- `/og/<handle>.png`: 1200x630, the card, the progress bar and the handle, rendered with `@cf-wasm/og` (Satori and resvg as WebAssembly, Outfit from Google Fonts). Cached for 10 minutes. Goal pages point `og:image` at it; the landing page uses the static `share.jpg`. The renderer adds about 0.55 MB gzipped to the Worker.
 
 ## 9. Security and abuse
 

@@ -219,3 +219,5 @@
   .gpu-pick button[aria-pressed="true"]{border-color:var(--green);background:var(--green-t)}
   .gpu-pick span{font:500 15px var(--mono)}
   .pill:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .badge-box{margin:48px auto 0;max-width:980px;text-align:left}
+  .badge-box img{margin-top:16px}
