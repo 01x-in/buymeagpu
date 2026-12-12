@@ -15,6 +15,8 @@ export type ProfilePageProps = {
   latest: ProfileChipIn[];
   acceptingPayments: boolean;
   chipInError: string | null;
+  /** false holds the kit's scripts back (the editor's preview sets it once its draft is in place). */
+  kitScripts?: boolean;
 };
 
 /** The kit's scripts: the effect, the moment, the diagram, the hero's small card and the nav. */
@@ -41,8 +43,8 @@ export function useKitScripts(enabled = true): void {
 }
 
 /** One person's public page on Buy me a GPU (docs/plan-profile-editor.md). */
-export function ProfilePage({ person, doc, goal, latest, acceptingPayments, chipInError }: ProfilePageProps): React.JSX.Element {
-  useKitScripts();
+export function ProfilePage({ person, doc, goal, latest, acceptingPayments, chipInError, kitScripts = true }: ProfilePageProps): React.JSX.Element {
+  useKitScripts(kitScripts);
   const pronoun = doc?.pronoun ?? "their";
   const card = shortCardName(goal.gpuName);
   const left = Math.max(0, goal.targetCents - goal.raisedCents);
