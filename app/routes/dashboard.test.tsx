@@ -61,7 +61,15 @@ describe("dashboard, signed in", () => {
     const current = buttonFor(html, "rtx-5090");
     expect(current).toContain('name="gpuId"');
     expect(current).toContain('aria-pressed="true"');
-    expect(buttonFor(html, "rx-7900-xtx")).toContain('aria-pressed="false"');
+    const other = buttonFor(html, "rx-7900-xtx");
+    expect(other).toContain('name="gpuId"');
+    expect(other).toContain('type="submit"');
+    expect(other).toContain('aria-pressed="false"');
+  });
+
+  it("says when the chosen card couldn't be set", () => {
+    const { text } = render({ signedIn: true, handle: "tina", goal: null, gpus, preselect: null, goalError: "unknown-gpu" });
+    expect(text).toContain("That card isn't in the catalog any more. Pick another.");
   });
 
   it("marks the card chosen from the catalog link", () => {

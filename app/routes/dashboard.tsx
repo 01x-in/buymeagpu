@@ -15,7 +15,15 @@ export type CurrentGoal = { gpuId: string; gpuName: string; targetCents: number;
 
 export type DashboardProps =
   | { signedIn: false }
-  | { signedIn: true; handle: string; goal: CurrentGoal | null; gpus: PickGpu[]; preselect: string | null };
+  | {
+      signedIn: true;
+      handle: string;
+      goal: CurrentGoal | null;
+      gpus: PickGpu[];
+      preselect: string | null;
+      /** Set when the last goal choice failed, from ?goal= after the action redirects. */
+      goalError?: "unknown-gpu" | null;
+    };
 
 export function meta(): Route.MetaDescriptors {
   return [{ title: "Your GPU goal · Buy me a GPU" }, { name: "robots", content: "noindex" }];
@@ -29,8 +37,16 @@ export async function loader({ request }: Route.LoaderArgs): Promise<DashboardPr
   const data = await getDashboardData(db, person.id);
   if (!data.handle) throw redirect("/start");
   const gpus = (await listActiveGpus(db)).map(({ id, name, vramGb, currentPriceCents }) => ({ id, name, vramGb, currentPriceCents }));
-  const preselect = new URL(request.url).searchParams.get("gpu");
-  return { signedIn: true, handle: data.handle, goal: data.goal, gpus, preselect: gpus.some((g) => g.id === preselect) ? preselect : null };
+  const params = new URL(request.url).searchParams;
+  const preselect = params.get("gpu");
+  return {
+    signedIn: true,
+    handle: data.handle,
+    goal: data.goal,
+    gpus,
+    preselect: gpus.some((g) => g.id === preselect) ? preselect : null,
+    goalError: params.get("goal") === "unknown-gpu" ? "unknown-gpu" : null,
+  };
 }
 
 const goalForm = z.object({ gpuId: z.string().min(1).max(64) });
@@ -39,7 +55,9 @@ export async function action({ request }: Route.ActionArgs): Promise<Response> {
   const person = await getSignedInPerson(request);
   if (!person) throw redirect("/dashboard");
   const parsed = goalForm.safeParse(Object.fromEntries(await request.formData()));
-  if (parsed.success) await chooseGoal(d1AccountsRepo(getDb(env.DB)), person.id, parsed.data.gpuId, Date.now());
+  if (!parsed.success) return redirect("/dashboard?goal=unknown-gpu");
+  const result = await chooseGoal(d1AccountsRepo(getDb(env.DB)), person.id, parsed.data.gpuId, Date.now());
+  if (!result.ok) return redirect(result.reason === "no-handle" ? "/start" : "/dashboard?goal=unknown-gpu");
   return redirect("/dashboard");
 }
 
@@ -78,6 +96,7 @@ export function DashboardPage(props: DashboardProps): React.JSX.Element {
             <div className="block">
               <p className="kick">Your page: buymeagpu.com/{props.handle}</p>
               <h1 id="dash-h" className="page-h">Your GPU goal</h1>
+              {props.goalError === "unknown-gpu" && <p className="err" role="status">That card isn't in the catalog any more. Pick another.</p>}
               {props.goal ? <GoalSummary goal={props.goal} /> : <p className="notice">Pick the card you need. You can change it later.</p>}
               <Form method="post" className="gpu-pick" aria-label="Choose your goal card">
                 {props.gpus.map((gpu) => {
