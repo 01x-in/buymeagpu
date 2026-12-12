@@ -47,10 +47,13 @@ export function d1AccountsRepo(db: Db): AccountsRepo {
       return (await db.select().from(goals).where(and(eq(goals.userId, userId), eq(goals.status, "active"))).get()) ?? null;
     },
     async upsertActiveGoal(row) {
+      // Read the card's price in the same statement: a price check that lands after chooseGoal read the card
+      // can't be undone by the older price it passed in, which is only the fallback.
+      const targetCents = sql<number>`coalesce((select ${gpus.currentPriceCents} from ${gpus} where ${gpus.id} = ${row.gpuId}), ${row.targetCents})`;
       await db
         .insert(goals)
-        .values(row)
-        .onConflictDoUpdate({ target: goals.id, set: { gpuId: row.gpuId, targetCents: row.targetCents } });
+        .values({ ...row, targetCents })
+        .onConflictDoUpdate({ target: goals.id, set: { gpuId: row.gpuId, targetCents } });
     },
   };
 }
@@ -186,7 +189,8 @@ export type DashboardData = {
   stripeAccountId: string | null;
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
-  goal: { gpuId: string; gpuName: string; targetCents: number; raisedCents: number } | null;
+  /** priceCheckedAt comes from the goal's own card, which may have left the catalog since. */
+  goal: { gpuId: string; gpuName: string; targetCents: number; raisedCents: number; priceCheckedAt: number } | null;
 };
 
 export async function getDashboardData(db: Db, userId: string): Promise<DashboardData> {
@@ -201,7 +205,13 @@ export async function getDashboardData(db: Db, userId: string): Promise<Dashboar
     .where(eq(profiles.userId, userId))
     .get();
   const goal = await db
-    .select({ gpuId: goals.gpuId, gpuName: gpus.name, targetCents: goals.targetCents, raisedCents: goals.raisedCents })
+    .select({
+      gpuId: goals.gpuId,
+      gpuName: gpus.name,
+      targetCents: goals.targetCents,
+      raisedCents: goals.raisedCents,
+      priceCheckedAt: gpus.priceCheckedAt,
+    })
     .from(goals)
     .innerJoin(gpus, eq(gpus.id, goals.gpuId))
     .where(and(eq(goals.userId, userId), eq(goals.status, "active")))
