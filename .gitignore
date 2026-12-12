@@ -21,3 +21,15 @@ worker-configuration.d.ts
 
 # Local tools
 .claude/settings.local.json
+
+# taste-skill check outputs in the prototypes (Chrome profiles, crops, screenshots, gate logs)
+/prototype/.taste-skill/chrome-*/
+/prototype/.taste-skill/consistency/
+/prototype/.taste-skill/gate/
+/prototype/.taste-skill/*.txt
+/prototype/.taste-skill/gate.json
+/prototype/.taste-skill/gate-blocks.json
+/prototype/.taste-skill/build.done.json
+/prototype/shots/
+/profile_prototype/.taste-skill/
+/profile_prototype/shots/

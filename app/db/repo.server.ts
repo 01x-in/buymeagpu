@@ -1,9 +1,12 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, max, ne, notExists, or, sql } from "drizzle-orm";
 import type { AccountsRepo } from "~/server/accounts";
 import type { PaymentsRepo } from "~/server/payments";
 import type { PricesRepo } from "~/server/prices";
+import { HANDLE_REDIRECT_MS, type IdentityRepo, type NotesRepo } from "~/server/profile-editor";
+import type { ProfilePagesRepo } from "~/server/profile-pages";
+import type { ProfileViewRaw } from "~/server/profile-view";
 import type { Db } from "./client";
-import { contributions, goals, gpus, priceChecks, profiles, users, webhookEvents, type Gpu } from "./schema";
+import { contributions, goals, gpus, handleRedirects, priceChecks, profilePages, profiles, users, webhookEvents, type Gpu } from "./schema";
 
 export function d1AccountsRepo(db: Db): AccountsRepo {
   return {
@@ -33,6 +36,14 @@ export function d1AccountsRepo(db: Db): AccountsRepo {
     },
     async createProfile(row) {
       await db.insert(profiles).values(row);
+    },
+    async isRedirecting(handle, now) {
+      const row = await db
+        .select({ h: handleRedirects.oldHandle })
+        .from(handleRedirects)
+        .where(and(eq(handleRedirects.oldHandle, handle), gt(handleRedirects.expiresAt, now)))
+        .get();
+      return row !== undefined;
     },
     async findActiveGpu(gpuId) {
       return (
@@ -213,4 +224,175 @@ export async function getDashboardData(db: Db, userId: string): Promise<Dashboar
     payoutsEnabled: profile?.payoutsEnabled ?? false,
     goal: goal ?? null,
   };
+}
+
+export function d1ProfilePagesRepo(db: Db): ProfilePagesRepo {
+  return {
+    async find(userId) {
+      return (await db.select().from(profilePages).where(eq(profilePages.userId, userId)).get()) ?? null;
+    },
+    async insert(row) {
+      const inserted = await db.insert(profilePages).values(row).onConflictDoNothing().returning({ userId: profilePages.userId });
+      return inserted.length > 0;
+    },
+    async updateIfVersion(userId, expected, patch) {
+      // One conditional UPDATE: it changes the row only while nobody else has saved since `expected`.
+      const updated = await db
+        .update(profilePages)
+        .set(patch)
+        .where(and(eq(profilePages.userId, userId), eq(profilePages.version, expected)))
+        .returning({ userId: profilePages.userId });
+      return updated.length > 0;
+    },
+  };
+}
+
+/** Everything the public profile page shows for a handle with an active goal, or null. */
+export async function getProfileView(db: Db, handle: string): Promise<(ProfileViewRaw & { goalId: string; stripeAccountId: string | null; chargesEnabled: boolean; payoutsEnabled: boolean }) | null> {
+  const row = await db
+    .select({
+      handle: profiles.handle,
+      stripeAccountId: profiles.stripeAccountId,
+      chargesEnabled: profiles.stripeChargesEnabled,
+      payoutsEnabled: profiles.stripePayoutsEnabled,
+      userName: users.name,
+      title: users.title,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      goalId: goals.id,
+      targetCents: goals.targetCents,
+      raisedCents: goals.raisedCents,
+      gpuName: gpus.name,
+      maker: gpus.maker,
+      vramGb: gpus.vramGb,
+      publishedJson: profilePages.publishedJson,
+    })
+    .from(profiles)
+    .innerJoin(users, eq(users.id, profiles.userId))
+    .innerJoin(goals, and(eq(goals.userId, profiles.userId), eq(goals.status, "active")))
+    .innerJoin(gpus, eq(gpus.id, goals.gpuId))
+    .leftJoin(profilePages, eq(profilePages.userId, profiles.userId))
+    .where(eq(profiles.handle, handle))
+    .get();
+  if (!row) return null;
+  const paid = and(eq(contributions.goalId, row.goalId), eq(contributions.status, "succeeded"));
+  const [supporters, latest] = await Promise.all([
+    db.select({ n: count() }).from(contributions).where(paid).get(),
+    db
+      .select({ supporterName: contributions.supporterName, note: contributions.note, noteHidden: contributions.noteHidden, amountCents: contributions.amountCents })
+      .from(contributions)
+      .where(paid)
+      .orderBy(desc(contributions.createdAt))
+      .limit(6),
+  ]);
+  return { ...row, publishedJson: row.publishedJson ?? null, supporters: supporters?.n ?? 0, latest };
+}
+
+export function d1IdentityRepo(db: Db): IdentityRepo {
+  return {
+    async find(userId) {
+      return (
+        (await db
+          .select({ handle: profiles.handle, title: users.title, firstName: users.firstName, lastName: users.lastName })
+          .from(profiles)
+          .innerJoin(users, eq(users.id, profiles.userId))
+          .where(eq(profiles.userId, userId))
+          .get()) ?? null
+      );
+    },
+    async saveNames(userId, names) {
+      await db.update(users).set(names).where(eq(users.id, userId));
+    },
+    async ownerOf(handle, now) {
+      const profile = await db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.handle, handle)).get();
+      if (profile) return profile.userId;
+      const redirect = await db
+        .select({ userId: handleRedirects.userId })
+        .from(handleRedirects)
+        .where(and(eq(handleRedirects.oldHandle, handle), gt(handleRedirects.expiresAt, now)))
+        .get();
+      return redirect?.userId ?? null;
+    },
+    async moveHandle(userId, from, to, redirectUntil, now) {
+      // 1. Reserve the old link first: from here on claiming it is refused (isRedirecting), so it is never free.
+      await db
+        .insert(handleRedirects)
+        .values({ oldHandle: from, userId, expiresAt: redirectUntil })
+        .onConflictDoUpdate({ target: handleRedirects.oldHandle, set: { userId, expiresAt: redirectUntil } });
+      // 2. Move the link only while no other user's unexpired redirect holds it; the unique index on
+      //    profiles.handle refuses a link another profile has.
+      let moved: Array<{ userId: string }> = [];
+      try {
+        moved = await db
+          .update(profiles)
+          .set({ handle: to })
+          .where(
+            and(
+              eq(profiles.userId, userId),
+              notExists(
+                db
+                  .select({ h: handleRedirects.oldHandle })
+                  .from(handleRedirects)
+                  .where(and(eq(handleRedirects.oldHandle, to), ne(handleRedirects.userId, userId), gt(handleRedirects.expiresAt, now))),
+              ),
+            ),
+          )
+          .returning({ userId: profiles.userId });
+      } catch (err) {
+        if (!(err instanceof Error && /UNIQUE/i.test(err.message))) throw err;
+      }
+      if (moved.length === 0) {
+        // The move did not happen: give the old link back by removing the reservation made in step 1.
+        await db.delete(handleRedirects).where(and(eq(handleRedirects.oldHandle, from), eq(handleRedirects.userId, userId), eq(handleRedirects.expiresAt, redirectUntil)));
+        return false;
+      }
+      // 3. One redirect per owner: drop their earlier ones, and an expired one left on the new link.
+      await db
+        .delete(handleRedirects)
+        .where(or(and(eq(handleRedirects.userId, userId), ne(handleRedirects.oldHandle, from)), and(eq(handleRedirects.oldHandle, to), lte(handleRedirects.expiresAt, now))));
+      return true;
+    },
+    async lastHandleChange(userId) {
+      const row = await db.select({ until: max(handleRedirects.expiresAt) }).from(handleRedirects).where(eq(handleRedirects.userId, userId)).get();
+      return row?.until == null ? null : row.until - HANDLE_REDIRECT_MS;
+    },
+  };
+}
+
+/** The current page link of whoever an old, unexpired link belongs to, or null. */
+export async function findHandleRedirect(db: Db, oldHandle: string, now: number): Promise<string | null> {
+  const row = await db
+    .select({ handle: profiles.handle })
+    .from(handleRedirects)
+    .innerJoin(profiles, eq(profiles.userId, handleRedirects.userId))
+    .where(and(eq(handleRedirects.oldHandle, oldHandle), gt(handleRedirects.expiresAt, now)))
+    .get();
+  return row?.handle ?? null;
+}
+
+export function d1NotesRepo(db: Db): NotesRepo {
+  return {
+    async setHidden(userId, contributionId, hidden) {
+      // Only a chip-in to one of the owner's own goals changes; anything else matches no row.
+      const updated = await db
+        .update(contributions)
+        .set({ noteHidden: hidden })
+        .where(and(eq(contributions.id, contributionId), inArray(contributions.goalId, db.select({ id: goals.id }).from(goals).where(eq(goals.userId, userId)))))
+        .returning({ id: contributions.id });
+      return updated.length > 0;
+    },
+  };
+}
+
+export type OwnerChipIn = { id: string; name: string | null; note: string | null; noteHidden: boolean; amountCents: number; createdAt: number };
+
+/** The latest paid chip-ins to any of the owner's goals, for the editor's supporters list. */
+export async function listOwnerChipIns(db: Db, userId: string, limit = 20): Promise<OwnerChipIn[]> {
+  return db
+    .select({ id: contributions.id, name: contributions.supporterName, note: contributions.note, noteHidden: contributions.noteHidden, amountCents: contributions.amountCents, createdAt: contributions.createdAt })
+    .from(contributions)
+    .innerJoin(goals, eq(goals.id, contributions.goalId))
+    .where(and(eq(goals.userId, userId), eq(contributions.status, "succeeded")))
+    .orderBy(desc(contributions.createdAt))
+    .limit(limit);
 }

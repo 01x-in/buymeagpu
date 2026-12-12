@@ -307,7 +307,8 @@ There is no staging step (decided 2026-12-11): releases go from local straight t
 3. **Payments**: Stripe Connect onboarding, Checkout, webhooks, progress on the goal page.
 4. **Sharing**: badge, share images, README snippets.
 5. **Prices**: cron, first price source, price history.
-6. **Launch**: abuse controls, privacy and terms pages, production Stripe, buymeagpu.com live.
+6. **Profiles**: full profile pages on `/:handle` and the profile editor on `/dashboard/page` (plan: `plan-profile-editor.md`; decided 2026-12-11 to ship before launch).
+7. **Launch**: abuse controls, privacy and terms pages, production Stripe, buymeagpu.com live.
 
 ## 14. Countries
 

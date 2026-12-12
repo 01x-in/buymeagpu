@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { type AccountsRepo, chooseGoal, claimHandle, ensureUser, type GoalRow, type ProfileRow, type UserRow } from "./accounts";
 
 /** In-memory stand-in for the D1 repository, with the same unique rules. */
-function memoryRepo(gpuIds: string[] = ["rtx-5090", "rx-7900-xtx"]): AccountsRepo & { goals: GoalRow[] } {
+function memoryRepo(gpuIds: string[] = ["rtx-5090", "rx-7900-xtx"]): AccountsRepo & { goals: GoalRow[]; redirects: Map<string, number> } {
   const users = new Map<string, UserRow>();
   const profiles = new Map<string, ProfileRow>();
   const goals: GoalRow[] = [];
+  const redirects = new Map<string, number>();
   const prices: Record<string, number> = { "rtx-5090": 199_900, "rx-7900-xtx": 99_900 };
   return {
     goals,
+    redirects,
+    async isRedirecting(handle, now) { return (redirects.get(handle) ?? 0) > now; },
     async findUser(id) { return users.get(id) ?? null; },
     async createUser(row) { users.set(row.id, row); },
     async findProfileByUser(userId) { return profiles.get(userId) ?? null; },
@@ -65,6 +68,12 @@ describe("claimHandle", () => {
   it("refuses a handle someone else has", async () => {
     await claimHandle(repo, "user_2", "tina", NOW);
     expect(await claimHandle(repo, "user_1", "tina", NOW)).toEqual({ ok: false, reason: "taken" });
+  });
+
+  it("refuses a handle that still redirects to another page, until the redirect ends", async () => {
+    repo.redirects.set("tina", NOW + 1000);
+    expect(await claimHandle(repo, "user_1", "tina", NOW)).toEqual({ ok: false, reason: "taken" });
+    expect(await claimHandle(repo, "user_1", "tina", NOW + 1001)).toEqual({ ok: true, handle: "tina" });
   });
 
   it("says taken when the database's unique rule catches a race", async () => {

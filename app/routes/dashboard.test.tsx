@@ -29,6 +29,32 @@ describe("dashboard, signed out", () => {
   });
 });
 
+const signedIn = {
+  signedIn: true as const,
+  handle: "tina",
+  goal: { gpuId: "rtx-5090", gpuName: "GeForce RTX 5090", targetCents: 199_900, raisedCents: 124_000 },
+  gpus,
+  preselect: null,
+  payouts: "on" as const,
+  payoutsError: null,
+};
+
+describe("dashboard, your page", () => {
+  it("links to the profile editor", () => {
+    const { html, text } = render({ ...signedIn, page: { published: true, unpublished: false } });
+    expect(html).toMatch(/<a[^>]*href="\/dashboard\/page"[^>]*>Edit your page<\/a>/);
+    expect(text).toContain("Your page is published.");
+  });
+
+  it("says when the draft has changes that are not published", () => {
+    expect(render({ ...signedIn, page: { published: true, unpublished: true } }).text).toContain("Unpublished changes");
+  });
+
+  it("says when the page was never published", () => {
+    expect(render({ ...signedIn, page: { published: false, unpublished: false } }).text).toContain("Your page shows only your card until you publish it.");
+  });
+});
+
 describe("dashboard, signed in", () => {
   it("shows the page address and the current goal with progress", () => {
     const { text } = render({

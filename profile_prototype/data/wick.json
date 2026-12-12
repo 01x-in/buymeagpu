@@ -1,0 +1,305 @@
+{
+  "handle": "wick",
+  "firstName": "John",
+  "lastName": "Wick",
+  "role": "Engineer",
+  "pronoun": "his",
+  "lead": "John maintains rocserve, an open-source inference server for AMD cards, and tests each release on a borrowed 12 GB card.",
+  "links": [
+    {
+      "source": "github",
+      "label": "johnwick"
+    },
+    {
+      "source": "hugging-face",
+      "label": "Hugging Face"
+    },
+    {
+      "source": "docker",
+      "label": "Docker Hub"
+    },
+    {
+      "source": "youtube",
+      "label": "Conference talks"
+    },
+    {
+      "source": "linkedin",
+      "label": "LinkedIn"
+    }
+  ],
+  "goal": {
+    "gpuName": "Radeon RX 7900 XTX",
+    "shortName": "RX 7900 XTX",
+    "maker": "amd",
+    "vramGb": 24,
+    "priceCents": 99900,
+    "raisedCents": 68800,
+    "supporters": 52
+  },
+  "supporters": [
+    {
+      "name": "Winston Scott",
+      "note": "rocserve runs our whole lab",
+      "amountCents": 10000
+    },
+    {
+      "name": "Charon",
+      "note": "Thanks for the fast fixes",
+      "amountCents": 2500
+    },
+    {
+      "name": "Sofia Al-Azwar",
+      "note": "Benchmark the 30B model",
+      "amountCents": 5000
+    },
+    {
+      "name": "Anonymous",
+      "note": "",
+      "amountCents": 500
+    },
+    {
+      "name": "Aurelio",
+      "note": "From a fellow maintainer",
+      "amountCents": 2500
+    },
+    {
+      "name": "Marta Kowalska",
+      "note": "Finally AMD support",
+      "amountCents": 2500
+    }
+  ],
+  "projects": {
+    "title": "John's open-source projects on GitHub",
+    "intro": "Repositories, model files and images in one list, pulled from his linked accounts. The open repository shows what the borrowed card can benchmark.",
+    "items": [
+      {
+        "source": "github",
+        "title": "johnwick/rocserve",
+        "detail": "C++ · LLM inference on ROCm",
+        "metric": "4,812 ★"
+      },
+      {
+        "source": "github",
+        "title": "johnwick/kvpack",
+        "detail": "Rust · KV cache compression",
+        "metric": "1,309 ★"
+      },
+      {
+        "source": "hugging-face",
+        "title": "llama-3.1-8b-rocserve-q4",
+        "detail": "Model · 4-bit for rocserve",
+        "metric": "9,540 ↓"
+      },
+      {
+        "source": "docker",
+        "title": "johnwick/rocserve",
+        "detail": "Image · ROCm 6 builds",
+        "metric": "61k ↓"
+      },
+      {
+        "source": "github",
+        "title": "johnwick/rocserve-bench",
+        "detail": "Python · benchmark harness",
+        "metric": "377 ★"
+      },
+      {
+        "source": "github",
+        "title": "johnwick/gguf-inspect",
+        "detail": "Rust · reads model files",
+        "metric": "512 ★"
+      },
+      {
+        "source": "github",
+        "title": "johnwick/continental-ci",
+        "detail": "YAML · GPU runners for open source",
+        "metric": "146 ★"
+      },
+      {
+        "source": "hugging-face",
+        "title": "rocserve-playground",
+        "detail": "Space · try it in the browser",
+        "metric": "88 ♥"
+      }
+    ],
+    "featured": {
+      "source": "github",
+      "path": [
+        "johnwick"
+      ],
+      "title": "rocserve",
+      "tags": [
+        "C++",
+        "ROCm",
+        "HIP",
+        "MIT"
+      ],
+      "stats": [
+        {
+          "value": "4,812",
+          "label": "stars"
+        },
+        {
+          "value": "126",
+          "label": "contributors"
+        },
+        {
+          "value": "v0.14",
+          "label": "latest release"
+        }
+      ],
+      "text": "Each release is benchmarked by hand on a borrowed Radeon RX 6700 XT with 12 GB, so models of 13B and up are never tested.",
+      "table": {
+        "columns": [
+          "Model",
+          "Tokens a second"
+        ],
+        "rows": [
+          {
+            "label": "Mistral 7B, 4-bit",
+            "value": "81",
+            "bar": 81
+          },
+          {
+            "label": "Llama 3.1 8B, 4-bit",
+            "value": "74",
+            "bar": 74
+          },
+          {
+            "label": "Qwen 2.5 7B, 8-bit",
+            "value": "46",
+            "bar": 46
+          },
+          {
+            "label": "Llama 2 13B, 4-bit",
+            "value": "No room"
+          },
+          {
+            "label": "Qwen 2.5 32B, 4-bit",
+            "value": "No room"
+          },
+          {
+            "label": "Mixtral 8x7B, 3-bit",
+            "value": "No room"
+          }
+        ]
+      }
+    }
+  },
+  "compare": {
+    "todayGb": 12,
+    "today": {
+      "label": "Borrowed RX 6700 XT, today",
+      "value": "12 GB, models up to 8B"
+    },
+    "funded": {
+      "label": "RX 7900 XTX, funded",
+      "value": "24 GB, 13B and 32B models tested"
+    }
+  },
+  "plan": {
+    "intro": "Three jobs a borrowed 12 GB card cannot do, run on one card on John's bench.",
+    "output": {
+      "label": "Releases",
+      "icon": "github"
+    },
+    "jobs": [
+      {
+        "title": "Benchmark every release",
+        "detail": "13B and 32B models on each tagged release, before it ships.",
+        "lane": "Benchmarks",
+        "meta": "each tag",
+        "icon": "ui:gauge"
+      },
+      {
+        "title": "Run GPU tests on pull requests",
+        "detail": "A self-hosted runner tests every pull request on the card.",
+        "lane": "CI runner",
+        "meta": "every PR",
+        "icon": "github"
+      },
+      {
+        "title": "Build and test the ROCm images",
+        "detail": "Docker images for each ROCm version, tested on real hardware.",
+        "lane": "Images",
+        "meta": "ROCm 6",
+        "icon": "docker"
+      }
+    ]
+  },
+  "writing": {
+    "title": "John's talks and accounts",
+    "items": [
+      {
+        "source": "youtube",
+        "title": "Serving 8B models on a 12 GB Radeon",
+        "kind": "Talk",
+        "detail": "Forty minutes on the kernels behind rocserve."
+      },
+      {
+        "source": "github",
+        "title": "rocserve design notes",
+        "kind": "Docs",
+        "detail": "How the scheduler shares one card between users."
+      },
+      {
+        "source": "github",
+        "title": "The KV cache is the budget",
+        "kind": "Post",
+        "detail": "Why memory, not compute, sets the model size."
+      }
+    ],
+    "chart": {
+      "source": "github",
+      "repo": "johnwick / rocserve-bench",
+      "title": "Tokens a second, nine releases",
+      "min": 20,
+      "max": 90,
+      "from": "v0.6",
+      "to": "v0.14",
+      "series": [
+        {
+          "label": "Mistral 7B",
+          "values": [
+            38,
+            42,
+            51,
+            55,
+            60,
+            66,
+            71,
+            77,
+            81
+          ]
+        },
+        {
+          "label": "Llama 3.1 8B",
+          "values": [
+            33,
+            37,
+            45,
+            50,
+            54,
+            60,
+            66,
+            70,
+            74
+          ]
+        },
+        {
+          "label": "Qwen 2.5 7B",
+          "values": [
+            22,
+            24,
+            29,
+            31,
+            35,
+            38,
+            41,
+            44,
+            46
+          ]
+        }
+      ]
+    }
+  }
+}
