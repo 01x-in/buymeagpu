@@ -17,9 +17,10 @@ describe("start page, signed out", () => {
     expect(text).toContain("Claim buymeagpu.com/tina");
   });
 
-  it("offers sign-up and opens the dialog for that handle", () => {
+  it("offers sign-up, with the dialog closed until the button is pressed", () => {
     expect(text).toContain("Sign up to claim it");
     expect(html).toMatch(/<dialog[^>]*class="auth"/);
+    expect(html).not.toMatch(/<dialog[^>]*\sopen/);
   });
 
   it("falls back to a general heading with no handle", () => {
@@ -28,11 +29,16 @@ describe("start page, signed out", () => {
 });
 
 describe("start page, signed in", () => {
-  it("shows the claim form posting to this page, prefilled", () => {
+  it("shows the claim form posting to /start, prefilled with the handle", () => {
     const { html } = render({ signedIn: true, handle: "tina", error: null });
-    expect(html).toMatch(/<form[^>]*method="post"/);
-    expect(html).toMatch(/<input[^>]*name="handle"[^>]*value="tina"|<input[^>]*value="tina"[^>]*name="handle"/);
-    expect(html).toContain('<label for="claim-handle">buymeagpu.com/</label>');
+    const form = [...html.matchAll(/<form[^>]*>[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => f.includes('id="claim-handle"')) ?? "";
+    const open = form.match(/^<form[^>]*>/)?.[0] ?? "";
+    expect(open).toContain('method="post"');
+    expect(open).toContain('action="/start"');
+    const input = form.match(/<input[^>]*id="claim-handle"[^>]*>/)?.[0] ?? "";
+    expect(input).toContain('name="handle"');
+    expect(input).toContain('value="tina"');
+    expect(form).toContain('<label for="claim-handle">buymeagpu.com/</label>');
   });
 
   it("shows the error from the last attempt", () => {
