@@ -107,3 +107,12 @@ describe("dashboard payouts", () => {
     expect(text).toContain("Buy me a GPU isn't available in your country yet");
   });
 });
+
+describe("dashboard badge", () => {
+  it("shows the README badge code with the creator's own handle and a live preview", () => {
+    const { html, text } = render({ signedIn: true, handle: "tina", goal: null, gpus, preselect: null, payouts: "on", payoutsError: null });
+    expect(text).toContain("Add the badge to your README");
+    expect(text.replace(/&amp;/g, "&")).toContain("[![Buy me a GPU](https://buymeagpu.com/badge/tina.svg)](https://buymeagpu.com/tina)");
+    expect(html).toContain('src="/badge/tina.svg"');
+  });
+});
