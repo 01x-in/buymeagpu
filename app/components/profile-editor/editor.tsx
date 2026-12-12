@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { KIT } from "~/components/profile/shared";
 import { addItem, BLANK_SECTIONS, type Draft, getPath, moveItem, type OptionalSection, removeItem, setPath, toggleSection } from "~/lib/editor-state";
 import { ACCOUNT_SOURCES, type ProfileDocument, UI_GLYPHS } from "~/lib/profile-document";
+import { applyTemplate, isEmptyDraft, PROFILE_TEMPLATES, type TemplateId, templateById } from "~/lib/profile-templates";
 import { Field, ItemList, type Option, Switch } from "./fields";
 
 export type EditorIdentity = { handle: string; title: string | null; firstName: string | null; lastName: string | null };
@@ -33,7 +34,7 @@ const list = (v: unknown): Array<Record<string, unknown>> => (Array.isArray(v) ?
 const csv = (v: unknown): string => (Array.isArray(v) ? v.join(", ") : "");
 const toNumber = (s: string): number | string => (s.trim() === "" ? "" : Number.isFinite(Number(s)) ? Number(s) : s);
 
-type Saved = "idle" | "saving" | "saved" | "failed";
+type Saved = "idle" | "saving" | "saved" | "incomplete" | "failed";
 
 type ApiResult = { status: number; json: Record<string, unknown> };
 
@@ -60,6 +61,17 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [hidden, setHidden] = useState<Record<string, boolean>>(() => Object.fromEntries(supporters.map((s) => [s.id, s.noteHidden])));
   const [open, setOpen] = useState<Record<string, Set<number>>>({});
+  const [template, setTemplate] = useState<TemplateId | null>(null);
+  // A field's error shows once the owner has changed it, or for every field after a Publish attempt.
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const [showAll, setShowAll] = useState(false);
+  const touch = (path: string): void => setTouched((t) => (t.has(path) ? t : new Set(t).add(path)));
+  const shown = (key: string): string | undefined => {
+    if (!errors[key]) return undefined;
+    if (showAll || ["title", "firstName", "lastName", "handle"].includes(key)) return errors[key];
+    return [...touched].some((t) => t === key || key.startsWith(`${t}.`) || t.startsWith(`${key}.`)) ? errors[key] : undefined;
+  };
+  const hints = template ? (templateById(template)?.hints ?? {}) : {};
   const version = useRef(page.version);
   const draftDirty = useRef(false);
   const identityDirty = useRef(false);
@@ -97,8 +109,10 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
     setSaved("failed");
     if (status === 422) {
       const e = errorsOf(json);
+      const count = Object.keys(e).length;
       setErrors((old) => ({ ...Object.fromEntries(Object.entries(old).filter(([k]) => ["firstName", "lastName", "title", "handle"].includes(k))), ...e }));
-      setMessage(`Not saved: ${Object.keys(e).length === 1 ? "1 field needs" : `${Object.keys(e).length} fields need`} a change.`);
+      setSaved("incomplete");
+      setMessage(`Draft not saved yet: ${count === 1 ? "1 field is" : `${count} fields are`} still empty or need a change.`);
     } else if (status === 409) setMessage("This page was changed in another tab. Reload to see the latest.");
     else if (status === 401) setMessage("You were signed out. Log in again to save.");
     else setMessage("Not saved: the connection failed. It will try again on your next change.");
@@ -128,6 +142,7 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
   }, [identity, saveIdentity]);
 
   async function publish(): Promise<void> {
+    setShowAll(true);
     if (!(await saveDraft())) return;
     setMessage("Publishing");
     const { status, json } = await send(api, { intent: "publish", version: version.current });
@@ -160,15 +175,16 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
     });
 
   const f = (path: string, label: string, opts: Omit<React.ComponentProps<typeof Field>, "label" | "value" | "onChange"> = {}): React.JSX.Element => (
-    <Field label={label} value={str(getPath(draft, path))} onChange={(v) => setField(path, opts.kind === "number" ? toNumber(v) : v)} error={errors[path]} {...opts} />
+    <Field label={label} value={str(getPath(draft, path))} onChange={(v) => { touch(path); setField(path, opts.kind === "number" ? toNumber(v) : v); }} error={shown(path)} {...opts} placeholder={opts.placeholder ?? hints[path]} />
   );
   const fcsv = (path: string, label: string, help: string, numbers = false): React.JSX.Element => (
     <Field
       label={label}
       value={csv(getPath(draft, path))}
       help={help}
-      error={errors[path]}
+      error={shown(path)}
       onChange={(v) => {
+        touch(path);
         const parts = v.split(",").map((s) => s.trim()).filter(Boolean);
         setField(path, numbers ? parts.map(Number).filter((n) => Number.isFinite(n)) : parts);
       }}
@@ -185,12 +201,12 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
         icon={opts.icon ? (it) => iconSrc(it.source ?? it.icon) : undefined}
         open={openSet(path)}
         onToggle={(i) => toggleOpen(path, i)}
-        onAdd={() => setDraft(addItem(draft, path, opts.blank))}
-        onMove={(i, by) => setDraft(moveItem(draft, path, i, by))}
-        onRemove={(i) => setDraft(removeItem(draft, path, i))}
+        onAdd={() => { touch(path); setDraft(addItem(draft, path, opts.blank)); }}
+        onMove={(i, by) => { touch(path); setDraft(moveItem(draft, path, i, by)); }}
+        onRemove={(i) => { touch(path); setDraft(removeItem(draft, path, i)); }}
         render={(_, i) => opts.render(`${path}.${i}`)}
       />
-      {errors[path] && <p className="f__error">{errors[path]}</p>}
+      {shown(path) && <p className="f__error">{shown(path)}</p>}
     </>
   );
 
@@ -234,6 +250,16 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
           )}
         </div>
         <form className="form-sections" onSubmit={(e) => e.preventDefault()} noValidate>
+          {page.version === 0 && isEmptyDraft(draft) && (
+            <section className="sec templates" aria-labelledby="h-templates">
+              <div className="sec__head"><div><h2 id="h-templates">Start from a template</h2><p>Switches on the sections your role usually fills. You write every word.</p></div></div>
+              <div className="sec__body templates__row">
+                {PROFILE_TEMPLATES.map((t) => (
+                  <button key={t.id} type="button" className="btn btn--quiet" onClick={() => { setTemplate(t.id); setDraft(applyTemplate(draft, t.id)); }}>{t.label}</button>
+                ))}
+              </div>
+            </section>
+          )}
           {section("basics", "About you", "The top of your page.", "top", <>
             <div className="row-name">
               <Field label="Title" kind="select" options={TITLES} help="Optional." value={identity.title ?? ""} error={errors.title} onChange={(v) => setIdentity({ ...identity, title: v || null })} />

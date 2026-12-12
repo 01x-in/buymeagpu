@@ -66,6 +66,13 @@ describe("the editor", () => {
     expect(render({ ...base, page: { draft: doc, published: null, version: 1, unpublished: true } }).html).not.toContain("Discard changes");
   });
 
+  it("offers the four role templates on a page with nothing written yet, and only then", () => {
+    const empty = render({ ...base, page: { draft: null, published: null, version: 0, unpublished: false } }).text;
+    expect(empty).toContain("Start from a template");
+    for (const label of ["Student", "Engineer", "Data scientist", "Researcher"]) expect(empty).toContain(label);
+    expect(render(base).text).not.toContain("Start from a template");
+  });
+
   it("says when nothing was saved yet", () => {
     expect(render({ ...base, page: { draft: null, published: null, version: 0, unpublished: false } }).text).toContain("Not saved yet");
   });
