@@ -1,9 +1,9 @@
 /**
  * Wrangler config: https://developers.cloudflare.com/workers/wrangler/configuration/
  *
- * One environment: production on buymeagpu.com. Local development (npm run dev) uses a local D1.
- * Before the first deploy, create the database and paste its id below:
- *   npx wrangler d1 create buymeagpu-prod
+ * The top level is production (buymeagpu.com). env.beta is beta.buymeagpu.com.
+ * Local development (npm run dev) uses a local D1.
+ * The beta database is still named buymeagpu-staging: D1 databases can't be renamed.
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
@@ -17,8 +17,22 @@
 		{
 			"binding": "DB",
 			"database_name": "buymeagpu-prod",
-			"database_id": "00000000-0000-0000-0000-000000000001",
+			"database_id": "9ce748c4-27ab-46b3-852f-1df5b846043d",
 			"migrations_dir": "migrations"
 		}
-	]
+	],
+	"env": {
+		"beta": {
+			"name": "buymeagpu-beta",
+			"routes": [{ "pattern": "beta.buymeagpu.com", "custom_domain": true }],
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "buymeagpu-staging",
+					"database_id": "c6fb00b9-8b39-4849-859d-5aa86e9d1aed",
+					"migrations_dir": "migrations"
+				}
+			]
+		}
+	}
 }

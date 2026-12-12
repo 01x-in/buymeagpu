@@ -12,7 +12,7 @@ Who creates goals: students, researchers, open-source maintainers, indie develop
 ### In scope for the first release
 
 - Landing page (the current design in `index.html` of the prototype).
-- Sign in with GitHub, claim a handle: `buymeagpu.com/<handle>`.
+- Log in or sign up with GitHub, Google or an email link (Clerk, in our own dialog), claim a handle: `buymeagpu.com/<handle>`.
 - Pick one card from a curated catalog as the goal.
 - Public goal page: the card, today's price, progress, a chip-in box with $5 / $25 / $100 / custom and "what it covers".
 - Stripe Connect onboarding for the creator; Stripe Checkout for supporters.
@@ -24,19 +24,19 @@ Who creates goals: students, researchers, open-source maintainers, indie develop
 - Monthly support, multiple goals per person, a public wall of supporters, comments.
 - Holding money until a goal is reached (escrow). We never hold money.
 - Platform fees (pricing is undecided; see section 12).
-- Email or Google sign-in (GitHub first; email follows for people without GitHub).
+- Passwords and phone sign-in (GitHub, Google and email links only).
 
 ## 2. Stack
 
 | Concern | Choice |
 |---|---|
 | Language | TypeScript, `strict`, no `any` |
-| Framework | React Router v7, framework mode, server rendering |
+| Framework | React Router v8, framework mode, server rendering, middleware on |
 | Runtime and hosting | Cloudflare Workers (one Worker serves pages, API routes, webhooks and the cron) |
 | Static assets | Workers static assets |
 | Database | Cloudflare D1 (SQLite) with Drizzle ORM and Drizzle Kit migrations |
 | Cache | Workers Cache API for badges and share images; KV only if we need it later |
-| Auth | Better Auth with the GitHub provider, sessions stored in D1 through Drizzle |
+| Auth | Clerk (`@clerk/react-router`): GitHub, Google and email links, through Clerk's custom flows so the UI stays our own dialog (decided 2026-12-11) |
 | Payments | Stripe Connect (Express accounts) + Stripe Checkout, direct charges |
 | Scheduled jobs | Workers Cron Triggers |
 | Validation | Zod for every request body, query, env var, webhook payload and external API response |
@@ -56,7 +56,8 @@ flowchart LR
   C[Creator] -->|HTTPS| W
   W --> D[(D1 database)]
   W --> CA[(Edge cache)]
-  W -->|OAuth| GH[GitHub]
+  W -->|Sessions, users| CK[Clerk]
+  CK -->|OAuth| GH[GitHub and Google]
   W -->|Connect onboarding,<br/>Checkout sessions| S[Stripe]
   S -->|Webhooks| W
   CR[Cron trigger, daily] --> W
@@ -75,7 +76,7 @@ One Worker, three entry points:
 | Path | Kind | What it does |
 |---|---|---|
 | `/` | page, prerendered | Landing page |
-| `/start` | page | Sign in with GitHub, then claim a handle (`?handle=` prefills it) |
+| `/start` | page, signed in | Claim a handle after sign-up (`?handle=` prefills it); signed-out visitors get the sign-in dialog |
 | `/dashboard` | page, signed in | Pick or change the goal card, connect Stripe, copy the badge |
 | `/dashboard/stripe/return` | page, signed in | Back from Stripe onboarding; refreshes account status |
 | `/catalog` | page | All cards with today's price |
@@ -85,7 +86,8 @@ One Worker, three entry points:
 | `/og/:handle.png` | resource | Share image for the goal page |
 | `/api/checkout` | POST | Creates a Stripe Checkout session on the creator's account |
 | `/api/stripe/webhook` | POST | Receives Stripe events (signature checked) |
-| `/api/auth/*` | Better Auth | GitHub OAuth callback, sessions, sign-out |
+| `/sso-callback` | page | Finishes GitHub and Google sign-in (Clerk's redirect callback) |
+| `/verify` | page | Opened from the sign-in email link; finishes email sign-in |
 
 Reserved handles: `start`, `dashboard`, `catalog`, `badge`, `og`, `api`, `about`, `privacy`, `terms`, `admin`, `help`, plus a list of brand and abuse words. Handles are 3 to 30 characters of `a-z`, `0-9`, `-` and `_`, stored lowercase.
 
@@ -94,10 +96,9 @@ Reserved handles: `start`, `dashboard`, `catalog`, `badge`, `og`, `api`, `about`
 Money is stored as integer cents in USD. Times are Unix milliseconds.
 
 ```
-users
-  id                 text pk
-  github_id          text unique
-  github_login       text
+users                                      -- our copy of what we need from Clerk
+  id                 text pk              -- Clerk user id (user_...)
+  github_login       text null            -- from the user's GitHub connection, if any
   name               text
   avatar_url         text
   created_at         integer
@@ -157,14 +158,14 @@ webhook_events                             -- makes webhook handling idempotent
   received_at        integer
 ```
 
-Better Auth adds its own `session`, `account` and `verification` tables through its Drizzle adapter.
+Clerk owns accounts, sessions and sign-in methods; D1 has no session or password tables. A `users` row is created the first time a signed-in person reaches `/start` or `/dashboard`.
 
 ## 6. Key flows
 
 ### 6.1 Claim a handle and connect Stripe
 
-1. Visitor types a handle in the hero and presses "Start my GPU goal": `/start?handle=x`.
-2. Sign in with GitHub (Better Auth). New user rows are created.
+1. Visitor types a handle in the hero and presses "Start my GPU goal". The sign-in dialog opens as "Sign up to claim it" with the handle shown.
+2. They continue with GitHub, Google or email (section 6.4). Clerk creates the account; on return to `/start?handle=x` we create the `users` row.
 3. Handle is checked (format, reserved words, unique) and saved to `profiles`.
 4. Creator picks a card in the dashboard: a `goals` row is created.
 5. "Connect Stripe" creates an Express account (`accounts.create`), then an Account Link; the creator finishes onboarding on Stripe.
@@ -197,6 +198,30 @@ sequenceDiagram
 - `charge.refunded` and `charge.dispute.created` move the contribution to `refunded` or `disputed` and subtract it from `raised_cents`.
 - The creator handles refunds and disputes in their own Stripe dashboard, since the charge is theirs.
 
+### 6.4 Sign-in with Clerk, in our own dialog
+
+Clerk runs accounts and sessions. We never show Clerk's prebuilt `<SignIn>` or `<SignUp>` components: the dialog from the landing page (logo, "Log in or sign up" or "Sign up to claim it" with the handle, GitHub, Google, or email) is the only sign-in UI, built on Clerk's custom-flow hooks.
+
+**Setup**
+
+- `@clerk/react-router`: `clerkMiddleware()` and `rootAuthLoader()` in `app/root.tsx`, with React Router's middleware turned on in `react-router.config.ts`.
+- `ClerkProvider` wraps the app in the root layout, with `appearance` left unused since no Clerk UI is shown.
+- Keys on Workers: `CLERK_PUBLISHABLE_KEY` (var) and `CLERK_SECRET_KEY` (secret), read from the environment with the `nodejs_compat` flag on. Passing the secret key in code instead also needs `CLERK_ENCRYPTION_KEY`, so we avoid that.
+- One Clerk application with a development instance (local and beta) and a production instance (buymeagpu.com). Production needs Clerk's DNS records on buymeagpu.com and our own GitHub and Google OAuth apps.
+
+**Flows**
+
+| Button | Clerk call | Lands on |
+|---|---|---|
+| Continue with GitHub | `signIn.sso({ strategy: "oauth_github", redirectCallbackUrl: "/sso-callback", redirectUrl })` | `/start?handle=x` with a handle, else `/dashboard` |
+| Continue with Google | the same with `oauth_google` | the same |
+| Continue with email | Clerk's email-link flow; the link opens `/verify` | the same |
+
+- Sign-in and sign-up are one step for the visitor: if the email or OAuth account is new, Clerk's transfer between sign-in and sign-up creates the account, so the dialog never asks "do you have an account?".
+- The claimed handle travels as `?handle=` through `redirectUrl`; it is saved only after `/start` checks it again (format, reserved words, unique).
+- Errors from Clerk show in the dialog's status line in plain words, never as Clerk's raw messages.
+- Bot protection stays on (Clerk's CAPTCHA mounts in a container inside our dialog).
+
 ## 7. Catalog and prices
 
 ### 7.1 The catalog
@@ -227,26 +252,27 @@ Decision needed (section 12). The proposed default: the goal follows `current_pr
 
 - All input checked with Zod; errors returned as RFC 7807 Problem Details.
 - Stripe webhooks: verify the signature with the webhook secret; store event ids in `webhook_events` to handle each event once.
-- Sessions: Better Auth cookies, `HttpOnly`, `Secure`, `SameSite=Lax`; mutating routes check the session and a CSRF token.
+- Sessions: Clerk's session cookies, checked on the server by `clerkMiddleware()`; routes read `getAuth()` and mutating routes refuse a missing or mismatched user.
 - Rate limits on `/api/checkout` and handle claiming (Workers rate limiting binding).
 - Supporter notes: length limit, plain text only, escaped on output.
 - Handles: reserved list, a blocklist, and a report link on every goal page.
-- Secrets (Stripe keys, webhook secret, GitHub client secret, auth secret) in Workers secrets, never in the repo. Env vars parsed with Zod at startup.
+- Secrets (Stripe keys, Stripe webhook secret, `CLERK_SECRET_KEY`) in Workers secrets; `CLERK_PUBLISHABLE_KEY` is a plain var, never in the repo. Env vars parsed with Zod at startup.
 - No card data touches our servers: Stripe Checkout collects it.
 
 ## 10. Environments and delivery
 
-Two environments only (decided 2026-12-11): there is no staging. Changes go from local straight to production.
+There is no staging step (decided 2026-12-11): releases go from local straight to production. A beta site exists alongside it for trying things early; it is not a gate before production.
 
 | Environment | Domain | Stripe | D1 |
 |---|---|---|---|
 | Local | `localhost` via `npm run dev` | test mode | local D1 |
-| Production | `buymeagpu.com` | live mode | `buymeagpu-prod` |
+| Beta | `beta.buymeagpu.com` (Worker `buymeagpu-beta`) | test mode | `buymeagpu-staging` (the old name; D1 can't be renamed) |
+| Production | `buymeagpu.com` (Worker `buymeagpu`) | live mode | `buymeagpu-prod` |
 
 - DNS for buymeagpu.com on Cloudflare; the Worker bound to the apex and `www` (redirect `www` to the apex).
 - GitHub Actions: typecheck, lint, Vitest, Drizzle migration check, Playwright against a local build, then `wrangler deploy` to production.
-- Migrations: Drizzle Kit generates SQL; `wrangler d1 migrations apply --remote` runs it on production before the deploy. Migrations must be backward compatible with the code still running, since there is no staging to catch a bad one.
-- Without staging, the safety net is: CI must pass, Playwright runs every key flow against a local build, and Workers versions let us roll back (`wrangler rollback`).
+- Migrations: Drizzle Kit generates SQL; `wrangler d1 migrations apply --remote` runs it on production before the deploy. Migrations must be backward compatible with the code still running, since nothing stands between a release and production.
+- The safety net is: CI must pass, Playwright runs every key flow against a local build, and Workers versions let us roll back (`wrangler rollback`).
 - Branches: work on `milestone/<slug>` or `task/<slug>`; never commit to `main` directly.
 
 ## 11. Testing
@@ -264,12 +290,12 @@ Two environments only (decided 2026-12-11): there is no staging. Changes go from
 4. **When a goal is funded.** Stop taking money, or keep it open for the next card?
 5. **Pricing.** Free with no platform fee (current copy), a small platform fee, or retailer referral income.
 6. **Proof of purchase.** Ask funded creators to post a receipt or photo, and show a badge on their page?
-7. **Sign-in without GitHub.** When to add email sign-in for students and others without GitHub.
+7. **Sign-in methods: decided 2026-12-11.** GitHub, Google and email links from the first release, through Clerk.
 
 ## 13. Milestones
 
 1. **Skeleton**: React Router app on Workers, D1 + Drizzle, landing page ported, deploy to production.
-2. **Accounts**: GitHub sign-in, handle claiming, dashboard, catalog seed.
+2. **Accounts**: Clerk sign-in in our dialog (GitHub, Google, email link), handle claiming, dashboard, catalog from D1.
 3. **Payments**: Stripe Connect onboarding, Checkout, webhooks, progress on the goal page.
 4. **Sharing**: badge, share images, README snippets.
 5. **Prices**: cron, first price source, price history.
