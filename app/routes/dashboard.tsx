@@ -21,9 +21,13 @@ export type DashboardProps =
       goal: CurrentGoal | null;
       gpus: PickGpu[];
       preselect: string | null;
+      payouts: "none" | "pending" | "on";
+      payoutsError: PayoutsError | null;
       /** Set when the last goal choice failed, from ?goal= after the action redirects. */
       goalError?: "unknown-gpu" | null;
     };
+
+export type PayoutsError = "unsupported-country" | "no-profile";
 
 export function meta(): Route.MetaDescriptors {
   return [{ title: "Your GPU goal · Buy me a GPU" }, { name: "robots", content: "noindex" }];
@@ -39,12 +43,15 @@ export async function loader({ request }: Route.LoaderArgs): Promise<DashboardPr
   const gpus = (await listActiveGpus(db)).map(({ id, name, vramGb, currentPriceCents }) => ({ id, name, vramGb, currentPriceCents }));
   const params = new URL(request.url).searchParams;
   const preselect = params.get("gpu");
+  const err = params.get("payouts");
   return {
     signedIn: true,
     handle: data.handle,
     goal: data.goal,
     gpus,
     preselect: gpus.some((g) => g.id === preselect) ? preselect : null,
+    payouts: !data.stripeAccountId ? "none" : data.chargesEnabled && data.payoutsEnabled ? "on" : "pending",
+    payoutsError: err === "unsupported-country" || err === "no-profile" ? err : null,
     goalError: params.get("goal") === "unknown-gpu" ? "unknown-gpu" : null,
   };
 }
@@ -78,6 +85,25 @@ function GoalSummary({ goal }: { goal: CurrentGoal }): React.JSX.Element {
   );
 }
 
+function Payouts({ status, error }: { status: "none" | "pending" | "on"; error: PayoutsError | null }): React.JSX.Element {
+  if (status === "on") return <p className="notice">Payouts are on. Contributions go straight to your Stripe account.</p>;
+  return (
+    <Form method="post" action="/dashboard/stripe/connect" className="notice payouts">
+      <p><b>{status === "pending" ? "Finish setting up Stripe" : "Connect Stripe to take payments"}</b></p>
+      <p>Supporters pay through Stripe, and the money goes to your own account.</p>
+      {status === "none" && (
+        <div className="field">
+          <label htmlFor="country">Your country</label>
+          <input id="country" name="country" autoComplete="country" maxLength={2} placeholder="US" required />
+        </div>
+      )}
+      {status === "pending" && <input type="hidden" name="country" value="XX" />}
+      <button className="pill" type="submit">{status === "pending" ? "Continue on Stripe" : "Connect Stripe"}</button>
+      {error === "unsupported-country" && <p className="err">Buy me a GPU isn't available in your country yet. Use a two-letter code, like US or GB.</p>}
+    </Form>
+  );
+}
+
 export function DashboardPage(props: DashboardProps): React.JSX.Element {
   return (
     <PageShell>
@@ -98,6 +124,7 @@ export function DashboardPage(props: DashboardProps): React.JSX.Element {
               <h1 id="dash-h" className="page-h">Your GPU goal</h1>
               {props.goalError === "unknown-gpu" && <p className="err" role="status">That card isn't in the catalog any more. Pick another.</p>}
               {props.goal ? <GoalSummary goal={props.goal} /> : <p className="notice">Pick the card you need. You can change it later.</p>}
+              <Payouts status={props.payouts} error={props.payoutsError} />
               <Form method="post" className="gpu-pick" aria-label="Choose your goal card">
                 {props.gpus.map((gpu) => {
                   const chosen = (props.preselect ?? props.goal?.gpuId) === gpu.id;

@@ -37,6 +37,8 @@ describe("dashboard, signed in", () => {
       goal: { gpuId: "rtx-5090", gpuName: "GeForce RTX 5090", targetCents: 199_900, raisedCents: 124_000 },
       gpus,
       preselect: null,
+      payouts: "on",
+      payoutsError: null,
     });
     expect(text).toContain("buymeagpu.com/tina");
     expect(text).toContain("GeForce RTX 5090");
@@ -45,7 +47,7 @@ describe("dashboard, signed in", () => {
   });
 
   it("asks for a card when there is no goal yet", () => {
-    const { text } = render({ signedIn: true, handle: "tina", goal: null, gpus, preselect: null });
+    const { text } = render({ signedIn: true, handle: "tina", goal: null, gpus, preselect: null, payouts: "on", payoutsError: null });
     expect(text).toContain("Pick the card you need");
   });
 
@@ -56,6 +58,8 @@ describe("dashboard, signed in", () => {
       goal: { gpuId: "rtx-5090", gpuName: "GeForce RTX 5090", targetCents: 199_900, raisedCents: 0 },
       gpus,
       preselect: null,
+      payouts: "on",
+      payoutsError: null,
     });
     expect(html).toMatch(/<form[^>]*method="post"/);
     const current = buttonFor(html, "rtx-5090");
@@ -68,12 +72,38 @@ describe("dashboard, signed in", () => {
   });
 
   it("says when the chosen card couldn't be set", () => {
-    const { text } = render({ signedIn: true, handle: "tina", goal: null, gpus, preselect: null, goalError: "unknown-gpu" });
+    const { text } = render({ signedIn: true, handle: "tina", goal: null, gpus, preselect: null, payouts: "on", payoutsError: null, goalError: "unknown-gpu" });
     expect(text).toContain("That card isn't in the catalog any more. Pick another.");
   });
 
   it("marks the card chosen from the catalog link", () => {
-    const { html } = render({ signedIn: true, handle: "tina", goal: null, gpus, preselect: "rx-7900-xtx" });
+    const { html } = render({ signedIn: true, handle: "tina", goal: null, gpus, preselect: "rx-7900-xtx", payouts: "on", payoutsError: null });
     expect(buttonFor(html, "rx-7900-xtx")).toContain('aria-pressed="true"');
+  });
+});
+
+describe("dashboard payouts", () => {
+  const signedIn = { signedIn: true as const, handle: "tina", goal: null, gpus, preselect: null };
+
+  it("offers to connect Stripe with a country, posting to the connect route", () => {
+    const { html, text } = render({ ...signedIn, payouts: "none", payoutsError: null });
+    expect(text).toContain("Connect Stripe to take payments");
+    expect(html).toMatch(/<form[^>]*action="\/dashboard\/stripe\/connect"/);
+    expect(html).toContain('<label for="country">Your country</label>');
+  });
+
+  it("asks to finish onboarding when Stripe isn't ready yet", () => {
+    const { text } = render({ ...signedIn, payouts: "pending", payoutsError: null });
+    expect(text).toContain("Finish setting up Stripe");
+  });
+
+  it("says payouts are on when Stripe is ready", () => {
+    const { text } = render({ ...signedIn, payouts: "on", payoutsError: null });
+    expect(text).toContain("Payouts are on");
+  });
+
+  it("says when the country isn't supported yet", () => {
+    const { text } = render({ ...signedIn, payouts: "none", payoutsError: "unsupported-country" });
+    expect(text).toContain("Buy me a GPU isn't available in your country yet");
   });
 });

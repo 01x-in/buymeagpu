@@ -1,0 +1,11 @@
+{
+ "page": "index.html",
+ "url": null,
+ "root": null,
+ "kind": "software",
+ "category": "GPU fund for an ML engineer",
+ "primary": "Chip in for the GPU",
+ "rounds": 3,
+ "start": "2026-12-10T21:05:54.515Z",
+ "by": "gate.mjs --start"
+}

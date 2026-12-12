@@ -50,3 +50,19 @@ If a release breaks something, `npx wrangler rollback` returns to the previous v
 1. `npm run db:migrate:beta` if there is a new migration.
 2. `npm run deploy:beta`
 3. Check https://beta.buymeagpu.com/healthz
+
+## Stripe (milestone 3)
+
+Payments need two secrets. Locally they go in `.dev.vars` (git-ignored); on beta and production, set them with `npx wrangler secret put <NAME>` (add `--env beta` for beta).
+
+| Name | Where it comes from |
+|---|---|
+| `STRIPE_SECRET_KEY` | Stripe dashboard, API keys (test key locally and on beta, live key on production) |
+| `STRIPE_WEBHOOK_SECRET` | The webhook endpoint you create for `/api/stripe/webhook`; choose "Connected accounts" so events from creators' accounts arrive |
+
+Webhook events to send: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.refunded`, `charge.dispute.created`, `account.updated`.
+
+Locally, forward events with the Stripe CLI: `stripe listen --forward-connect-to localhost:5173/api/stripe/webhook`.
+
+Without the keys the app still runs: goal pages say they can't take payments, and the webhook answers 503.
+
