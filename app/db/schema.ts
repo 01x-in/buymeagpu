@@ -12,9 +12,24 @@ export const gpus = sqliteTable("gpus", {
   priceSource: text("price_source").notNull().default("list"),
   priceCheckedAt: integer("price_checked_at").notNull(),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
+  /** Best Buy's SKU for this card, when we have one: the Best Buy price source looks it up. */
+  bestbuySku: text("bestbuy_sku"),
 });
 
 export type Gpu = typeof gpus.$inferSelect;
+
+/** One row per card per daily check that found a price. */
+export const priceChecks = sqliteTable(
+  "price_checks",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    gpuId: text("gpu_id").notNull().references(() => gpus.id),
+    priceCents: integer("price_cents").notNull(),
+    source: text("source").notNull(),
+    checkedAt: integer("checked_at").notNull(),
+  },
+  (t) => [index("price_checks_gpu_time").on(t.gpuId, t.checkedAt)],
+);
 
 /** Our copy of what we need from Clerk; id is the Clerk user id. */
 export const users = sqliteTable("users", {

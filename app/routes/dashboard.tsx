@@ -5,7 +5,10 @@ import { BadgeSnippet } from "~/components/badge-snippet";
 import { ChipIcon } from "~/components/chip-icon";
 import { PageShell } from "~/components/page-shell";
 import { getDb } from "~/db/client";
-import { d1AccountsRepo, getDashboardData, listActiveGpus } from "~/db/repo.server";
+import { d1AccountsRepo, getDashboardData, listActiveGpus, priceHistory } from "~/db/repo.server";
+import { priceSummary } from "~/server/prices";
+
+const DAY_MS = 86_400_000;
 import { formatUsd } from "~/lib/goal";
 import { chooseGoal, ensureUser } from "~/server/accounts";
 import { getSignedInPerson } from "~/server/session.server";
@@ -24,9 +27,13 @@ export type DashboardProps =
       preselect: string | null;
       payouts: "none" | "pending" | "on";
       payoutsError: PayoutsError | null;
+      /** When the goal card's price was last checked, and its lowest price in the last 30 days. */
+      prices?: PriceNote | null;
       /** Set when the last goal choice failed, from ?goal= after the action redirects. */
       goalError?: "unknown-gpu" | null;
     };
+
+export type PriceNote = { checkedAt: number; lowest30dCents: number | null };
 
 export type PayoutsError = "unsupported-country" | "no-profile";
 
@@ -41,10 +48,13 @@ export async function loader({ request }: Route.LoaderArgs): Promise<DashboardPr
   await ensureUser(d1AccountsRepo(db), person, Date.now());
   const data = await getDashboardData(db, person.id);
   if (!data.handle) throw redirect("/start");
-  const gpus = (await listActiveGpus(db)).map(({ id, name, vramGb, currentPriceCents }) => ({ id, name, vramGb, currentPriceCents }));
+  const catalog = await listActiveGpus(db);
+  const gpus = catalog.map(({ id, name, vramGb, currentPriceCents }) => ({ id, name, vramGb, currentPriceCents }));
   const params = new URL(request.url).searchParams;
   const preselect = params.get("gpu");
   const err = params.get("payouts");
+  const goalGpu = data.goal ? catalog.find((g) => g.id === data.goal?.gpuId) : undefined;
+  const history = goalGpu ? priceSummary(await priceHistory(db, goalGpu.id, Date.now() - 30 * DAY_MS)) : null;
   return {
     signedIn: true,
     handle: data.handle,
@@ -53,6 +63,7 @@ export async function loader({ request }: Route.LoaderArgs): Promise<DashboardPr
     preselect: gpus.some((g) => g.id === preselect) ? preselect : null,
     payouts: !data.stripeAccountId ? "none" : data.chargesEnabled && data.payoutsEnabled ? "on" : "pending",
     payoutsError: err === "unsupported-country" || err === "no-profile" ? err : null,
+    prices: goalGpu ? { checkedAt: goalGpu.priceCheckedAt, lowest30dCents: history?.lowestCents ?? null } : null,
     goalError: params.get("goal") === "unknown-gpu" ? "unknown-gpu" : null,
   };
 }
@@ -69,7 +80,11 @@ export async function action({ request }: Route.ActionArgs): Promise<Response> {
   return redirect("/dashboard");
 }
 
-function GoalSummary({ goal }: { goal: CurrentGoal }): React.JSX.Element {
+function checkedOn(ms: number): string {
+  return new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+function GoalSummary({ goal, prices }: { goal: CurrentGoal; prices: PriceNote | null }): React.JSX.Element {
   const pct = goal.targetCents > 0 ? Math.min(100, Math.round((goal.raisedCents / goal.targetCents) * 100)) : 0;
   return (
     <div className="widget" style={{ textAlign: "left", margin: "0 auto", maxWidth: 620 }}>
@@ -82,6 +97,12 @@ function GoalSummary({ goal }: { goal: CurrentGoal }): React.JSX.Element {
         <span><strong>{formatUsd(goal.raisedCents)}</strong> of {formatUsd(goal.targetCents)}</span>
         <span>{pct}% funded</span>
       </p>
+      {prices && (
+        <p className="note" style={{ textAlign: "left" }}>
+          {`Price checked ${checkedOn(prices.checkedAt)}`}
+          {prices.lowest30dCents !== null && ` · Lowest in the last 30 days: ${formatUsd(prices.lowest30dCents)}`}
+        </p>
+      )}
     </div>
   );
 }
@@ -124,7 +145,7 @@ export function DashboardPage(props: DashboardProps): React.JSX.Element {
               <p className="kick">Your page: buymeagpu.com/{props.handle}</p>
               <h1 id="dash-h" className="page-h">Your GPU goal</h1>
               {props.goalError === "unknown-gpu" && <p className="err" role="status">That card isn't in the catalog any more. Pick another.</p>}
-              {props.goal ? <GoalSummary goal={props.goal} /> : <p className="notice">Pick the card you need. You can change it later.</p>}
+              {props.goal ? <GoalSummary goal={props.goal} prices={props.prices ?? null} /> : <p className="notice">Pick the card you need. You can change it later.</p>}
               <Payouts status={props.payouts} error={props.payoutsError} />
               <Form method="post" className="gpu-pick" aria-label="Choose your goal card">
                 {props.gpus.map((gpu) => {

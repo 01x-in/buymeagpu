@@ -116,3 +116,26 @@ describe("dashboard badge", () => {
     expect(html).toContain('src="/badge/tina.svg"');
   });
 });
+
+describe("dashboard price history", () => {
+  const goal = { gpuId: "rtx-5090", gpuName: "GeForce RTX 5090", targetCents: 194_900, raisedCents: 0 };
+
+  it("says when the price was checked and the lowest in 30 days", () => {
+    const { text } = render({
+      signedIn: true, handle: "tina", goal, gpus, preselect: null, payouts: "on", payoutsError: null,
+      prices: { checkedAt: Date.UTC(2026, 11, 11), lowest30dCents: 189_900 },
+    });
+    expect(text).toContain("Price checked Dec 11, 2026");
+    expect(text).toContain("Lowest in the last 30 days: $1,899");
+  });
+
+  it("leaves out the lowest when there's no history yet", () => {
+    const { text } = render({
+      signedIn: true, handle: "tina", goal, gpus, preselect: null, payouts: "on", payoutsError: null,
+      prices: { checkedAt: Date.UTC(2026, 11, 11), lowest30dCents: null },
+    });
+    expect(text).toContain("Price checked Dec 11, 2026");
+    expect(text).not.toContain("Lowest in the last 30 days");
+  });
+});
+
