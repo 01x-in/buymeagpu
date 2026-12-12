@@ -5,5 +5,10 @@ export default [
   route("catalog", "routes/catalog.tsx"),
   route("start", "routes/start.tsx"),
   route("dashboard", "routes/dashboard.tsx"),
+  route("dashboard/stripe/:step", "routes/dashboard.stripe.ts"),
+  route("api/stripe/webhook", "routes/api.stripe.webhook.ts"),
   route("healthz", "routes/healthz.ts"),
+  // Public goal pages: keep these last, every reserved handle above them.
+  route(":handle", "routes/goal.tsx"),
+  route(":handle/thanks", "routes/goal-thanks.tsx"),
 ] satisfies RouteConfig;

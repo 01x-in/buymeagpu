@@ -50,6 +50,18 @@ export function coversLabel(amountCents: number, priceCents: number): string {
   return `${amount} covers ${shown}% of the card`;
 }
 
+export type CustomAmount = { ok: true; dollars: number | null } | { ok: false; message: string };
+
+/** The chip-in box's "Other $" field. Whole dollars only: "12.50" is refused, never read as 1250. */
+export function customAmount(raw: string): CustomAmount {
+  const text = raw.trim();
+  if (text === "") return { ok: true, dollars: null };
+  if (!/^\d+$/.test(text)) return { ok: false, message: "Use whole dollars, like 12." };
+  const dollars = Number.parseInt(text, 10);
+  if (dollars < 1 || dollars > 10_000) return { ok: false, message: "Choose an amount from $1 to $10,000." };
+  return { ok: true, dollars };
+}
+
 export function badgeSnippet(format: BadgeFormat, handle: string): string {
   const h = handle || "yourname";
   const page = `${SITE_ORIGIN}/${h}`;

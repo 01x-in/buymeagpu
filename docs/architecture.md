@@ -84,8 +84,9 @@ One Worker, three entry points:
 | `/:handle/thanks` | page | After a successful Checkout |
 | `/badge/:handle.svg` | resource | README badge: card and percent funded |
 | `/og/:handle.png` | resource | Share image for the goal page |
-| `/api/checkout` | POST | Creates a Stripe Checkout session on the creator's account |
-| `/api/stripe/webhook` | POST | Receives Stripe events (signature checked) |
+| `POST /:handle` | form action | The chip-in form: creates a Stripe Checkout session on the creator's account and redirects to it |
+| `/dashboard/stripe/connect`, `/refresh`, `/return` | POST, GET | Stripe Connect onboarding: create the Express account once, then Stripe's onboarding link |
+| `/api/stripe/webhook` | POST | Receives Stripe events (signature checked); a Connect webhook, since direct charges happen on connected accounts |
 | `/sso-callback` | page | Finishes GitHub and Google sign-in (Clerk's redirect callback) |
 | `/verify` | page | Opened from the sign-in email link; finishes email sign-in |
 
@@ -178,7 +179,7 @@ sequenceDiagram
   participant S as Supporter
   participant W as Worker
   participant St as Stripe
-  S->>W: POST /api/checkout {handle, amount, name, note}
+  S->>W: POST /:handle {amount, name, note}
   W->>W: Zod check, goal active, charges enabled, amount 1..10,000 USD
   W->>St: Create Checkout Session on the creator's account (direct charge)
   W->>W: Insert contribution (pending)

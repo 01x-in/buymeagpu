@@ -3,6 +3,7 @@ import {
   badgeSnippet,
   cleanHandle,
   coversLabel,
+  customAmount,
   formatUsd,
   validateHandle,
 } from "./goal";
@@ -75,6 +76,26 @@ describe("coversLabel", () => {
   it("returns an empty string for zero or a missing price", () => {
     expect(coversLabel(0, 199_900)).toBe("");
     expect(coversLabel(2_500, 0)).toBe("");
+  });
+});
+
+describe("customAmount", () => {
+  it("accepts whole dollars, with spaces around", () => {
+    expect(customAmount(" 12 ")).toEqual({ ok: true, dollars: 12 });
+  });
+
+  it("refuses decimals instead of dropping the point", () => {
+    expect(customAmount("12.50")).toEqual({ ok: false, message: "Use whole dollars, like 12." });
+    expect(customAmount("1,250")).toEqual({ ok: false, message: "Use whole dollars, like 12." });
+  });
+
+  it("refuses zero and amounts over $10,000", () => {
+    expect(customAmount("0")).toEqual({ ok: false, message: "Choose an amount from $1 to $10,000." });
+    expect(customAmount("10001")).toEqual({ ok: false, message: "Choose an amount from $1 to $10,000." });
+  });
+
+  it("treats an empty field as no custom amount", () => {
+    expect(customAmount("")).toEqual({ ok: true, dollars: null });
   });
 });
 

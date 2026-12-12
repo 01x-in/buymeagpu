@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /** The curated GPU catalog (docs/architecture.md, section 5). Money in integer cents, times in Unix ms. */
 export const gpus = sqliteTable("gpus", {
@@ -31,6 +31,9 @@ export const profiles = sqliteTable("profiles", {
   bio: text("bio"),
   stripeAccountId: text("stripe_account_id").unique(),
   stripeChargesEnabled: integer("stripe_charges_enabled", { mode: "boolean" }).notNull().default(false),
+  stripePayoutsEnabled: integer("stripe_payouts_enabled", { mode: "boolean" }).notNull().default(false),
+  /** Stripe's `created` time of the account.updated event last applied, so older ones are ignored. */
+  stripeStatusAt: integer("stripe_status_at").notNull().default(0),
   country: text("country"),
   createdAt: integer("created_at").notNull(),
 });
@@ -50,3 +53,27 @@ export const goals = sqliteTable(
   },
   (t) => [uniqueIndex("goals_one_active_per_user").on(t.userId).where(sql`status = 'active'`)],
 );
+
+export const contributions = sqliteTable(
+  "contributions",
+  {
+    id: text("id").primaryKey(),
+    goalId: text("goal_id").notNull().references(() => goals.id),
+    amountCents: integer("amount_cents").notNull(),
+    currency: text("currency", { enum: ["usd"] }).notNull().default("usd"),
+    supporterName: text("supporter_name"),
+    note: text("note"),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id").notNull().unique(),
+    stripePaymentIntentId: text("stripe_payment_intent_id").unique(),
+    status: text("status", { enum: ["pending", "succeeded", "failed", "refunded", "disputed"] }).notNull().default("pending"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("contributions_goal").on(t.goalId)],
+);
+
+/** Stripe event ids already handled, so a re-sent event changes nothing. */
+export const webhookEvents = sqliteTable("webhook_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  receivedAt: integer("received_at").notNull(),
+});
