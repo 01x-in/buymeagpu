@@ -5,7 +5,7 @@ import { BadgeSnippet } from "~/components/badge-snippet";
 import { ChipIcon } from "~/components/chip-icon";
 import { PageShell } from "~/components/page-shell";
 import { getDb } from "~/db/client";
-import { d1AccountsRepo, getDashboardData, listActiveGpus, priceHistory } from "~/db/repo.server";
+import { d1AccountsRepo, d1ProfilePagesRepo, getDashboardData, listActiveGpus, priceHistory } from "~/db/repo.server";
 import { priceSummary } from "~/server/prices";
 
 const DAY_MS = 86_400_000;
@@ -29,6 +29,8 @@ export type DashboardProps =
       payoutsError: PayoutsError | null;
       /** When the goal card's price was last checked, and its lowest price in the last 30 days. */
       prices?: PriceNote | null;
+      /** The profile page: published at least once, and whether the draft has changes not published yet. */
+      page?: { published: boolean; unpublished: boolean };
     };
 
 export type PriceNote = { checkedAt: number; lowest30dCents: number | null };
@@ -53,9 +55,11 @@ export async function loader({ request }: Route.LoaderArgs): Promise<DashboardPr
   const err = params.get("payouts");
   const goalGpu = data.goal ? catalog.find((g) => g.id === data.goal?.gpuId) : undefined;
   const history = goalGpu ? priceSummary(await priceHistory(db, goalGpu.id, Date.now() - 30 * DAY_MS)) : null;
+  const pageRow = await d1ProfilePagesRepo(db).find(person.id);
   return {
     signedIn: true,
     handle: data.handle,
+    page: { published: pageRow?.publishedJson != null, unpublished: pageRow !== null && pageRow.draftJson !== pageRow.publishedJson },
     goal: data.goal,
     gpus,
     preselect: gpus.some((g) => g.id === preselect) ? preselect : null,
@@ -102,6 +106,19 @@ function GoalSummary({ goal, prices }: { goal: CurrentGoal; prices: PriceNote | 
   );
 }
 
+function PageStatus({ page }: { page: { published: boolean; unpublished: boolean } }): React.JSX.Element {
+  const note = !page.published
+    ? "Your page shows only your card until you publish it."
+    : page.unpublished
+      ? "Unpublished changes: publish them from the editor."
+      : "Your page is published.";
+  return (
+    <p className="notice page-status">
+      <span>{note}</span> <a className="pill" href="/dashboard/page">Edit your page</a>
+    </p>
+  );
+}
+
 function Payouts({ status, error }: { status: "none" | "pending" | "on"; error: PayoutsError | null }): React.JSX.Element {
   if (status === "on") return <p className="notice">Payouts are on. Contributions go straight to your Stripe account.</p>;
   return (
@@ -139,6 +156,7 @@ export function DashboardPage(props: DashboardProps): React.JSX.Element {
             <div className="block">
               <p className="kick">Your page: buymeagpu.com/{props.handle}</p>
               <h1 id="dash-h" className="page-h">Your GPU goal</h1>
+              {props.page && <PageStatus page={props.page} />}
               {props.goal ? <GoalSummary goal={props.goal} prices={props.prices ?? null} /> : <p className="notice">Pick the card you need. You can change it later.</p>}
               <Payouts status={props.payouts} error={props.payoutsError} />
               <Form method="post" className="gpu-pick" aria-label="Choose your goal card">

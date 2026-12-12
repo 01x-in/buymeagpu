@@ -1,7 +1,16 @@
 # Plan: profile pages and the profile editor
 
-Status: approved as milestone 6, all decisions made, 2026-12-11
+Status: built on milestone/profiles (P-01 to P-10), 2026-12-12; P-11 (imports) still to come
 Prototypes: `profile_prototype/` (template, four example profiles, editor), `prototype/tushar.html` (first single page)
+
+## Built: where it differs from the plan
+
+- **The editor's API** is its own resource route, `POST /dashboard/page/api`, so the editor's `fetch` gets the JSON back directly; `/dashboard/page` is the page alone.
+- **The preview** gets the draft through `sessionStorage` and reloads, rather than by `postMessage`: the kit's scripts (effect, moment, diagram) then always run on a page that does not change under them. `postMessage` carries only "scroll to this section", checked for the origin and the parent window (`app/lib/preview-bridge.ts`).
+- **Page link changes** are limited to one a day, and each owner keeps only their latest old link redirecting (found in a security review). Old links redirect with 302 and `no-store`, since the mapping expires.
+- **Errors in the editor** show under a field once it is touched, or for all fields after a Publish attempt.
+- **Signing in locally**: `DEV_SIGNED_IN_USER` in `.dev.vars` (development.md) until Clerk lands; builds drop it.
+- **End-to-end tests**: the repo has no Playwright yet. The flows of P-04 and P-10 were checked by hand in the browser on the local database; adding Playwright is a task of its own.
 
 ## 1. What we are building
 
