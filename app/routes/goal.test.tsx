@@ -68,7 +68,7 @@ describe("head and look", () => {
   });
 
   it("renders with the design kit and links its stylesheets", () => {
-    expect(handle).toEqual({ kit: true });
+    expect(handle).toEqual({ styles: "kit" });
     expect(kitLinks().map((l) => l.href)).toContain("/kit/system.css");
   });
 });

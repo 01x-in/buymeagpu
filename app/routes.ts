@@ -7,6 +7,7 @@ export default [
   route("dashboard", "routes/dashboard.tsx"),
   route("dashboard/stripe/:step", "routes/dashboard.stripe.ts"),
   route("dashboard/page", "routes/dashboard.page.tsx"),
+  route("dashboard/page/api", "routes/dashboard.page.api.ts"),
   route("api/stripe/webhook", "routes/api.stripe.webhook.ts"),
   route("healthz", "routes/healthz.ts"),
   route("badge/:file", "routes/badge.ts"),

@@ -1,11 +1,18 @@
 import profileCss from "./profile.css?url";
 import { KIT } from "./shared";
 
-/** A route's `handle` that renders with the design kit instead of app.css (root.tsx reads it). */
-export const KIT_ROUTE = { kit: true } as const;
+/** Which stylesheets a route renders with: app.css, the design kit, or only its own (root.tsx reads it). */
+export type PageStyles = "app" | "kit" | "own";
 
-export function isKitHandle(handle: unknown): boolean {
-  return typeof handle === "object" && handle !== null && "kit" in handle && handle.kit === true;
+/** A route's `handle` for a page built with the design kit instead of app.css. */
+export const KIT_ROUTE = { styles: "kit" } as const;
+
+/** A route's `handle` for a page that links only its own stylesheet (the profile editor). */
+export const OWN_STYLES_ROUTE = { styles: "own" } as const;
+
+export function stylesOf(handle: unknown): PageStyles {
+  if (typeof handle !== "object" || handle === null || !("styles" in handle)) return "app";
+  return handle.styles === "kit" || handle.styles === "own" ? handle.styles : "app";
 }
 
 /** The attributes the kit reads on <html> (the dealt look of the profile pages). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editorGate, isSameOrigin, toResponse } from "./dashboard.page";
+import { editorGate, isSameOrigin, toResponse } from "./editor-http";
 
 describe("editorGate", () => {
   it("sends a signed-out visitor to the dashboard, where the sign-in dialog is", () => {

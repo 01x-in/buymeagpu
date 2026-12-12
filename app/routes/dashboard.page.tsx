@@ -1,41 +1,25 @@
 import { env } from "cloudflare:workers";
 import { redirect } from "react-router";
+import { ProfileEditor } from "~/components/profile-editor/editor";
+import editorCss from "~/components/profile-editor/editor.css?url";
+import { OWN_STYLES_ROUTE } from "~/components/profile/kit";
 import { getDb } from "~/db/client";
-import { d1AccountsRepo, d1IdentityRepo, d1NotesRepo, d1ProfilePagesRepo } from "~/db/repo.server";
+import { d1AccountsRepo, d1IdentityRepo, d1ProfilePagesRepo, listOwnerChipIns, type OwnerChipIn } from "~/db/repo.server";
 import { ensureUser } from "~/server/accounts";
-import { type EditorResponse, handleEditorRequest, type Identity } from "~/server/profile-editor";
+import { editorGate } from "~/server/editor-http";
+import type { Identity } from "~/server/profile-editor";
 import { loadProfilePage, type ProfilePageState } from "~/server/profile-pages";
 import { getSignedInPerson } from "~/server/session.server";
 import type { Route } from "./+types/dashboard.page";
 
-export type EditorLoaderData = { identity: Identity; page: ProfilePageState };
+export type EditorLoaderData = { identity: Identity; page: ProfilePageState; supporters: OwnerChipIn[] };
+
+export const handle = OWN_STYLES_ROUTE;
+
+export const links: Route.LinksFunction = () => [{ rel: "stylesheet", href: editorCss }];
 
 export function meta(): Route.MetaDescriptors {
   return [{ title: "Edit your page · Buy me a GPU" }, { name: "robots", content: "noindex" }];
-}
-
-/** Who may open the editor: signed in, with a page link. */
-export function editorGate(person: { id: string } | null, identity: Identity | null): { ok: true } | { redirect: string } {
-  if (!person) return { redirect: "/dashboard" };
-  if (!identity) return { redirect: "/start" };
-  return { ok: true };
-}
-
-/**
- * The editor talks to its action with JSON from this site only. A cross-site form cannot send JSON without
- * a preflight, and the Origin check refuses any other site outright.
- */
-export function isSameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  const type = request.headers.get("content-type") ?? "";
-  return origin === new URL(request.url).origin && type.split(";")[0]?.trim() === "application/json";
-}
-
-export function toResponse(res: EditorResponse): Response {
-  return new Response(JSON.stringify(res.body), {
-    status: res.status,
-    headers: { "content-type": res.status === 200 ? "application/json" : "application/problem+json", "cache-control": "no-store" },
-  });
 }
 
 export async function loader({ request }: Route.LoaderArgs): Promise<EditorLoaderData> {
@@ -45,25 +29,29 @@ export async function loader({ request }: Route.LoaderArgs): Promise<EditorLoade
   const identity = person ? await d1IdentityRepo(db).find(person.id) : null;
   const gate = editorGate(person, identity);
   if ("redirect" in gate || !person || !identity) throw redirect("redirect" in gate ? gate.redirect : "/dashboard");
-  return { identity, page: await loadProfilePage(d1ProfilePagesRepo(db), person.id) };
+  const [page, supporters] = await Promise.all([loadProfilePage(d1ProfilePagesRepo(db), person.id), listOwnerChipIns(db, person.id)]);
+  return { identity, page, supporters };
 }
 
-export async function action({ request }: Route.ActionArgs): Promise<Response> {
-  if (!isSameOrigin(request)) {
-    return toResponse({ status: 400, body: { type: "about:blank", title: "Bad request", status: 400, detail: "Send JSON from buymeagpu.com." } });
-  }
-  const person = await getSignedInPerson(request);
-  if (!person) return toResponse({ status: 401, body: { type: "about:blank", title: "Signed out", status: 401, detail: "Log in again to save your page." } });
-  const body: unknown = await request.json().catch(() => null);
-  const db = getDb(env.DB);
-  return toResponse(await handleEditorRequest({ pages: d1ProfilePagesRepo(db), identity: d1IdentityRepo(db), notes: d1NotesRepo(db) }, person.id, body, Date.now()));
+export function EditorScreen({ identity, page, supporters }: EditorLoaderData): React.JSX.Element {
+  return (
+    <>
+      <a className="skip" href="#editor">Skip to the form</a>
+      <header className="bar">
+        <a className="bar__logo" href="/"><img src="/favicon.svg" alt="" width={26} height={26} />Buy me a GPU</a>
+        <span className="bar__sep" aria-hidden="true">/</span>
+        <h1 className="bar__title">Edit your page</h1>
+        <a className="bar__back" href="/dashboard">Dashboard</a>
+        <span className="bar__spacer" />
+        <a className="btn btn--quiet" href={`/${identity.handle}`}>View your page</a>
+      </header>
+      <div id="editor">
+        <ProfileEditor identity={identity} page={page} supporters={supporters} api="/dashboard/page/api" />
+      </div>
+    </>
+  );
 }
 
 export default function EditPage({ loaderData }: Route.ComponentProps): React.JSX.Element {
-  return (
-    <main>
-      <h1>Edit your page</h1>
-      <p>buymeagpu.com/{loaderData.identity.handle}</p>
-    </main>
-  );
+  return <EditorScreen {...loaderData} />;
 }
