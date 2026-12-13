@@ -18,7 +18,9 @@ function memoryRepo(gpuIds: string[] = ["rtx-5090", "rx-7900-xtx"]): AccountsRep
     async findProfileByHandle(handle) { return [...profiles.values()].find((p) => p.handle === handle) ?? null; },
     async createProfile(row) {
       if ([...profiles.values()].some((p) => p.handle === row.handle)) throw new Error("UNIQUE constraint failed: profiles.handle");
+      if ((redirects.get(row.handle) ?? 0) > row.createdAt) return false;
       profiles.set(row.userId, row);
+      return true;
     },
     async findActiveGpu(gpuId) {
       return gpuIds.includes(gpuId) ? { id: gpuId, currentPriceCents: prices[gpuId] ?? 50_000 } : null;
@@ -74,6 +76,13 @@ describe("claimHandle", () => {
     repo.redirects.set("tina", NOW + 1000);
     expect(await claimHandle(repo, "user_1", "tina", NOW)).toEqual({ ok: false, reason: "taken" });
     expect(await claimHandle(repo, "user_1", "tina", NOW + 1001)).toEqual({ ok: true, handle: "tina" });
+  });
+
+  it("says taken when a handle move reserves the link after the redirect check passed", async () => {
+    const racing: AccountsRepo = { ...repo, isRedirecting: async () => false };
+    repo.redirects.set("tina", NOW + 1000);
+    expect(await claimHandle(racing, "user_1", "tina", NOW)).toEqual({ ok: false, reason: "taken" });
+    expect(await repo.findProfileByUser("user_1")).toBeNull();
   });
 
   it("says taken when the database's unique rule catches a race", async () => {

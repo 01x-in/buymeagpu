@@ -155,3 +155,11 @@ h1.bar__title { margin: 0; font-size: 15px; font-weight: 500; }
 .templates { border-color: var(--ink); }
 .templates__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .save--incomplete { color: var(--ink-2); }
+
+/* Narrow screens: the form and the preview stack, each full width, instead of a 360px panel leaving the preview a
+   sliver (or running off a 320px screen). The page scrolls as one; the preview keeps a usable height below the form. */
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100vh; }
+  .panel { overflow-y: visible; border-right: 0; border-bottom: 1px solid var(--line); }
+  .preview { height: 85vh; min-height: 480px; }
+}

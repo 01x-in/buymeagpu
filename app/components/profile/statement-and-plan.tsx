@@ -4,11 +4,20 @@ import { nb, type ProfileGoal, type ProfilePerson, shortCardName } from "./share
 type Compare = NonNullable<ProfileDocument["compare"]>;
 type Plan = NonNullable<ProfileDocument["plan"]>;
 
+/**
+ * True when the heading can be split into single letters without changing how it reads: Latin, Greek or Cyrillic
+ * letters, digits, spaces and punctuation. Joining scripts (Arabic, Devanagari, ...) and combining marks lose their
+ * shapes once each letter sits in its own span, so those headings skip the moment and stand as written.
+ */
+export function splitsIntoLetters(heading: string): boolean {
+  return /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Common}]*$/u.test(heading.normalize("NFC"));
+}
+
 /** Today against the card, its heading set very large (the page's letters-assemble moment). */
 export function Statement({ person, compare, goal, pronoun }: { person: ProfilePerson; compare: Compare; goal: ProfileGoal; pronoun: string }): React.JSX.Element {
   const heading = compare.heading ?? `From ${compare.todayGb ?? 0} GB to ${goal.vramGb} GB`;
   return (
-    <section className="section" id="statement" data-moment="letters-assemble" aria-labelledby="statement-h">
+    <section className="section" id="statement" data-moment={splitsIntoLetters(heading) ? "letters-assemble" : undefined} aria-labelledby="statement-h">
       <div className="wrap">
         <h2 id="statement-h" className="mo-la__type">{nb(heading)}</h2>
         <p className="mo-la__sub">What changes for {person.firstName}'s work once the card is on {pronoun} desk.</p>

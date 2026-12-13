@@ -56,7 +56,7 @@ function field(path, label, opts = {}) {
   };
   input.addEventListener('input', () => {
     const v = input.value;
-    const val = opts.kind === 'num' ? (v.trim() === '' ? '' : Number(v)) : opts.kind === 'csv' ? v.split(',').map((s) => s.trim()).filter(Boolean) : opts.kind === 'csvnum' ? v.split(',').map((s) => Number(s.trim())).filter((n) => !Number.isNaN(n)) : v;
+    const val = opts.kind === 'num' ? (v.trim() === '' ? '' : Number(v)) : opts.kind === 'csv' ? v.split(',').map((s) => s.trim()).filter(Boolean) : opts.kind === 'csvnum' ? v.split(',').map((s) => s.trim()).filter(Boolean).map(Number).filter((n) => Number.isFinite(n)) : v;
     set(path, val); sync(); opts.onchange?.(val); changed();
   });
   sync();
@@ -228,9 +228,21 @@ form.addEventListener('focusin', (e) => {
 });
 
 // ---- load, save, download
+// Each load gets a number; a slower, older load that finishes after a newer one is dropped, and the form is locked
+// while a load is out so nothing typed in the meantime is thrown away.
+let loadSeq = 0;
 async function load(handle) {
+  const seq = ++loadSeq;
   const saved = localStorage.getItem(`bmag-draft-${handle}`);
-  state = withPickedCard(saved ? JSON.parse(saved) : await (await fetch(`data/${handle}.json`)).json());
+  form.inert = true;
+  let next;
+  try {
+    next = saved ? JSON.parse(saved) : await (await fetch(`data/${handle}.json`)).json();
+  } finally {
+    if (seq === loadSeq) form.inert = false;
+  }
+  if (seq !== loadSeq) return;
+  state = withPickedCard(next);
   if (state.name && !state.firstName) { // a draft saved before the name was split
     const m = state.name.match(/^(Dr|Prof|Mrs|Mr|Ms|Miss|Mx)\.?\s+/i);
     if (m) state.title = TITLES.find((t) => t.toLowerCase() === m[1].toLowerCase());

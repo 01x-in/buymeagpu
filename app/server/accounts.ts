@@ -22,8 +22,11 @@ export interface AccountsRepo {
   findProfileByHandle(handle: string): Promise<ProfileRow | null>;
   /** An old page link that still redirects to its owner's new one cannot be claimed until it expires. */
   isRedirecting(handle: string, now: number): Promise<boolean>;
-  /** Must throw when the handle is already taken (the database's unique rule). */
-  createProfile(row: ProfileRow): Promise<void>;
+  /**
+   * Must throw when the handle is already taken (the database's unique rule). Returns false, inserting nothing, when an
+   * unexpired redirect holds the handle at `row.createdAt`: checked in the insert itself, so a handle move can't race it.
+   */
+  createProfile(row: ProfileRow): Promise<boolean>;
   findActiveGpu(gpuId: string): Promise<ActiveGpu | null>;
   findActiveGoal(userId: string): Promise<GoalRow | null>;
   upsertActiveGoal(row: GoalRow): Promise<void>;
@@ -54,7 +57,7 @@ export async function claimHandle(repo: AccountsRepo, userId: string, input: str
   if (await repo.findProfileByHandle(check.handle)) return { ok: false, reason: "taken" };
   if (await repo.isRedirecting(check.handle, now)) return { ok: false, reason: "taken" };
   try {
-    await repo.createProfile({ userId, handle: check.handle, createdAt: now });
+    if (!(await repo.createProfile({ userId, handle: check.handle, createdAt: now }))) return { ok: false, reason: "taken" };
   } catch (err) {
     if (err instanceof Error && /UNIQUE/i.test(err.message)) return { ok: false, reason: "taken" };
     throw err;

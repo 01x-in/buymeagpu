@@ -4,6 +4,7 @@ import {
   parseProfileDocument,
   profileDocumentFromJson,
   profileDocumentSchema,
+  text,
 } from "./profile-document";
 
 // The four prototype profiles, as the editor prototype writes them. The page link, the names and the
@@ -279,5 +280,14 @@ describe("profileDocumentFromJson", () => {
 describe("the schema itself", () => {
   it("is the one the parser uses", () => {
     expect(profileDocumentSchema.safeParse(minimal).success).toBe(true);
+  });
+});
+
+describe("text", () => {
+  it("refuses the hidden direction marks, the Arabic letter mark U+061C among them", () => {
+    for (const mark of ["\u061C", "\u200E", "\u202E", "\u2066"]) {
+      expect(text(40).safeParse(`Ali${mark}ce`).success).toBe(false);
+    }
+    expect(text(40).safeParse("Alice").success).toBe(true);
   });
 });

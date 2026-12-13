@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, max, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNull, lte, max, ne, notExists, or, sql } from "drizzle-orm";
 import type { AccountsRepo } from "~/server/accounts";
 import type { PaymentsRepo } from "~/server/payments";
 import type { PricesRepo } from "~/server/prices";
@@ -35,7 +35,21 @@ export function d1AccountsRepo(db: Db): AccountsRepo {
       );
     },
     async createProfile(row) {
-      await db.insert(profiles).values(row);
+      // One batch is one D1 transaction: insert, then take the row back out if an unexpired redirect holds the handle.
+      // moveHandle reserves the old link before it releases it, so a claim racing a move either hits the unique
+      // handle (the move hasn't released it yet) or the redirect (it has); the link is never handed to the claimant.
+      const reserved = db
+        .select({ h: handleRedirects.oldHandle })
+        .from(handleRedirects)
+        .where(and(eq(handleRedirects.oldHandle, row.handle), gt(handleRedirects.expiresAt, row.createdAt)));
+      const [, undone] = await db.batch([
+        db.insert(profiles).values(row),
+        db
+          .delete(profiles)
+          .where(and(eq(profiles.userId, row.userId), eq(profiles.handle, row.handle), exists(reserved)))
+          .returning({ userId: profiles.userId }),
+      ]);
+      return undone.length === 0;
     },
     async isRedirecting(handle, now) {
       const row = await db

@@ -47,6 +47,12 @@ describe("lists", () => {
   it("removes an item", () => {
     expect(getPath(removeItem(draft, "links", 0), "links")).toEqual([{ source: "kaggle", label: "b" }]);
   });
+
+  it("keeps an empty list when the last item is removed, so a required list that may be empty still validates", () => {
+    const one = { writing: { items: [{ title: "a" }] }, projects: { featured: { table: { rows: [{ label: "x" }] } } } };
+    expect(getPath(removeItem(one, "writing.items", 0), "writing.items")).toEqual([]);
+    expect(getPath(removeItem(one, "projects.featured.table.rows", 0), "projects.featured.table.rows")).toEqual([]);
+  });
 });
 
 describe("toggleSection", () => {

@@ -38,10 +38,44 @@ type Saved = "idle" | "saving" | "saved" | "incomplete" | "failed";
 
 type ApiResult = { status: number; json: Record<string, unknown> };
 
+/** POSTs to the editor's API. A request that never gets an answer (offline, DNS, CORS) comes back as status 0. */
 async function send(api: string, body: unknown): Promise<ApiResult> {
-  const res = await fetch(api, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
+  let res: Response;
+  try {
+    res = await fetch(api, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
+  } catch {
+    return { status: 0, json: {} };
+  }
   const json: unknown = await res.json().catch(() => ({}));
   return { status: res.status, json: typeof json === "object" && json !== null ? Object.fromEntries(Object.entries(json)) : {} };
+}
+
+/** Runs `task` after every task queued before it has finished, so two saves never race. */
+function enqueue<T>(queue: React.MutableRefObject<Promise<unknown>>, task: () => Promise<T>): Promise<T> {
+  const next = queue.current.then(task, task);
+  queue.current = next;
+  return next;
+}
+
+const parseCsv = (s: string, numbers: boolean): Array<string | number> => {
+  const parts = s.split(",").map((p) => p.trim()).filter(Boolean);
+  return numbers ? parts.map(Number).filter((n) => Number.isFinite(n)) : parts;
+};
+const sameList = (a: readonly unknown[], b: unknown): boolean =>
+  (Array.isArray(b) ? b : []).length === a.length && a.every((x, i) => Array.isArray(b) && b[i] === x);
+
+/**
+ * A comma-separated list. The input keeps what the owner typed, trailing comma and all, and the draft gets the
+ * parsed list; the text is only rebuilt when the list changes from outside (a template, a section switched back on).
+ */
+function CsvField({ label, help, error, value, numbers, onChange }: { label: string; help: string; error?: string; value: unknown; numbers: boolean; onChange: (list: Array<string | number>) => void }): React.JSX.Element {
+  const [raw, setRaw] = useState(() => csv(value));
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    if (!sameList(parseCsv(raw, numbers), value)) setRaw(csv(value));
+  }
+  return <Field label={label} value={raw} help={help} error={error} onChange={(v) => { setRaw(v); onChange(parseCsv(v, numbers)); }} />;
 }
 
 function errorsOf(json: Record<string, unknown>): Record<string, string> {
@@ -77,6 +111,14 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
   const identityDirty = useRef(false);
   const latest = useRef(draft);
   latest.current = draft;
+  const latestIdentity = useRef(identity);
+  latestIdentity.current = identity;
+  // Each kind of save waits for the one before it, so a newer save always carries the version the last one returned.
+  const draftQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const identityQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const noteQueues = useRef<Record<string, Promise<unknown>>>({});
+  const noteSaved = useRef<Record<string, boolean>>(Object.fromEntries(supporters.map((s) => [s.id, s.noteHidden])));
+  const noteWanted = useRef<Record<string, boolean>>({});
 
   const setDraft = (next: Draft): void => {
     draftDirty.current = true;
@@ -92,7 +134,7 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
     onDraftChange?.(draft, identity);
   }, [draft, identity, onDraftChange]);
 
-  const saveDraft = useCallback(async (): Promise<boolean> => {
+  const saveDraftNow = useCallback(async (): Promise<boolean> => {
     if (!draftDirty.current) return true;
     draftDirty.current = false;
     setSaved("saving");
@@ -106,6 +148,8 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
       setUnpublished(true);
       return true;
     }
+    // The server still has an older draft than the screen: stay dirty, so Publish saves again before publishing.
+    draftDirty.current = true;
     setSaved("failed");
     if (status === 422) {
       const e = errorsOf(json);
@@ -118,16 +162,27 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
     else setMessage("Not saved: the connection failed. It will try again on your next change.");
     return false;
   }, [api]);
+  const saveDraft = useCallback((): Promise<boolean> => enqueue(draftQueue, saveDraftNow), [saveDraftNow]);
 
-  const saveIdentity = useCallback(async (): Promise<void> => {
+  const saveIdentityNow = useCallback(async (): Promise<void> => {
     if (!identityDirty.current) return;
     identityDirty.current = false;
-    const { status, json } = await send(api, { intent: "identity", title: identity.title || null, firstName: identity.firstName ?? "", lastName: identity.lastName ?? "", handle: identity.handle });
+    const sent = latestIdentity.current;
+    const { status, json } = await send(api, { intent: "identity", title: sent.title || null, firstName: sent.firstName ?? "", lastName: sent.lastName ?? "", handle: sent.handle });
     if (status === 200) {
       setErrors((e) => { const { firstName: _f, lastName: _l, title: _t, handle: _h, ...rest } = e; return rest; });
-      if (typeof json.handle === "string" && json.handle !== identity.handle) setIdentityState((i) => ({ ...i, handle: str(json.handle) }));
-    } else if (status === 422) setErrors((e) => ({ ...e, ...errorsOf(json) }));
-  }, [api, identity]);
+      if (typeof json.handle === "string" && json.handle !== sent.handle) setIdentityState((i) => (i.handle === sent.handle ? { ...i, handle: str(json.handle) } : i));
+      return;
+    }
+    // Not saved: keep it dirty so the next change, or the next timer, sends the names again.
+    identityDirty.current = true;
+    if (status === 422) setErrors((e) => ({ ...e, ...errorsOf(json) }));
+    else {
+      setSaved("failed");
+      setMessage(status === 401 ? "You were signed out. Log in again to save." : "Not saved: the connection failed. It will try again on your next change.");
+    }
+  }, [api]);
+  const saveIdentity = useCallback((): Promise<void> => enqueue(identityQueue, saveIdentityNow), [saveIdentityNow]);
 
   useEffect(() => {
     if (!draftDirty.current) return;
@@ -159,10 +214,24 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
     else setMessage(str(json.detail) || "Could not discard the changes.");
   }
 
-  async function toggleNote(id: string, value: boolean): Promise<void> {
+  /** One request per note at a time, each sending the latest choice, so a slow older request can't land last. */
+  function toggleNote(id: string, value: boolean): Promise<void> {
     setHidden((h) => ({ ...h, [id]: value }));
-    const { status } = await send(api, { intent: "note", id, hidden: value });
-    if (status !== 200) setHidden((h) => ({ ...h, [id]: !value }));
+    noteWanted.current[id] = value;
+    const queue = { current: noteQueues.current[id] ?? Promise.resolve() };
+    const done = enqueue(queue, async () => {
+      const want = noteWanted.current[id];
+      if (want === undefined || want === noteSaved.current[id]) return;
+      const { status } = await send(api, { intent: "note", id, hidden: want });
+      if (status === 200) noteSaved.current[id] = want;
+      else if (noteWanted.current[id] === want) {
+        const saved = noteSaved.current[id] ?? false;
+        noteWanted.current[id] = saved;
+        setHidden((h) => ({ ...h, [id]: saved }));
+      }
+    });
+    noteQueues.current[id] = queue.current;
+    return done;
   }
 
   const openSet = (key: string): Set<number> => open[key] ?? new Set();
@@ -178,17 +247,7 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
     <Field label={label} value={str(getPath(draft, path))} onChange={(v) => { touch(path); setField(path, opts.kind === "number" ? toNumber(v) : v); }} error={shown(path)} {...opts} placeholder={opts.placeholder ?? hints[path]} />
   );
   const fcsv = (path: string, label: string, help: string, numbers = false): React.JSX.Element => (
-    <Field
-      label={label}
-      value={csv(getPath(draft, path))}
-      help={help}
-      error={shown(path)}
-      onChange={(v) => {
-        touch(path);
-        const parts = v.split(",").map((s) => s.trim()).filter(Boolean);
-        setField(path, numbers ? parts.map(Number).filter((n) => Number.isFinite(n)) : parts);
-      }}
-    />
+    <CsvField label={label} help={help} error={shown(path)} value={getPath(draft, path)} numbers={numbers} onChange={(parts) => { touch(path); setField(path, parts); }} />
   );
   const listOf = (path: string, opts: { min?: number; max: number; addLabel: string; blank: unknown; title: (it: Record<string, unknown>) => string; icon?: boolean; render: (p: string) => React.ReactNode }): React.JSX.Element => (
     <>

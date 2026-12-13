@@ -58,6 +58,15 @@ export function WritingSection({ person, writing, links }: { person: ProfilePers
   );
 }
 
+/**
+ * Decimals for a chart's labels, from the gap between its ticks: enough that neighbouring ticks read differently
+ * (one digit past the gap's first significant digit), so 0 to 0.001 is not labelled 0, 0, 0, 0. At most six.
+ */
+export function chartDecimals(min: number, max: number): number {
+  const step = (max - min) / 3 || Math.abs(max) || 1;
+  return Math.min(6, Math.max(0, Math.ceil(-Math.log10(step)) + 1));
+}
+
 /** A tracker chart, drawn as a still SVG from the series (no script). */
 export function TrackerChart({ chart }: { chart: Chart }): React.JSX.Element {
   const all = chart.series.flatMap((s) => s.values);
@@ -68,7 +77,8 @@ export function TrackerChart({ chart }: { chart: Chart }): React.JSX.Element {
   const y0 = 20;
   const y1 = 230;
   const y = (v: number): number => Math.round(y1 - ((v - min) / (max - min || 1)) * (y1 - y0));
-  const fmt = (v: number): string => `${+v.toFixed(v < 10 && max - min < 5 ? 2 : 0)}${chart.unit ?? ""}`;
+  const decimals = chartDecimals(min, max);
+  const fmt = (v: number): string => `${+v.toFixed(decimals)}${chart.unit ?? ""}`;
   const ticks = [0, 1, 2, 3].map((i) => max - ((max - min) * i) / 3);
   const last = (values: number[]): number => values[values.length - 1] ?? 0;
   const icon = iconOf(chart.source);

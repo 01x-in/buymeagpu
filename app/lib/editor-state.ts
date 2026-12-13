@@ -22,24 +22,27 @@ export function getPath(root: unknown, path: string): unknown {
   return node;
 }
 
-/** A copy of `node` with `value` at the path; an empty string or empty list on an object key removes it. */
-function setIn(node: unknown, keys: string[], value: unknown): unknown {
+/**
+ * A copy of `node` with `value` at the path; an empty string, or an empty list unless `keepEmpty`, on an object key
+ * removes it. Lists the schema requires but lets be empty (a table's rows, writing items) keep `[]` when emptied.
+ */
+function setIn(node: unknown, keys: string[], value: unknown, keepEmpty = false): unknown {
   const [key, ...rest] = keys;
   if (key === undefined) return value;
   if (isIndex(key)) {
     const list = Array.isArray(node) ? [...node] : [];
-    list[Number(key)] = setIn(list[Number(key)], rest, value);
+    list[Number(key)] = setIn(list[Number(key)], rest, value, keepEmpty);
     return list;
   }
   const obj: Record<string, unknown> = isRecord(node) ? { ...node } : {};
-  const next = setIn(obj[key], rest, value);
-  if (rest.length === 0 && (next === "" || next === undefined || (Array.isArray(next) && next.length === 0))) delete obj[key];
+  const next = setIn(obj[key], rest, value, keepEmpty);
+  if (rest.length === 0 && (next === "" || next === undefined || (!keepEmpty && Array.isArray(next) && next.length === 0))) delete obj[key];
   else obj[key] = next;
   return obj;
 }
 
-export function setPath(root: Draft, path: string, value: unknown): Draft {
-  const next = setIn(root, path.split("."), value);
+export function setPath(root: Draft, path: string, value: unknown, keepEmpty = false): Draft {
+  const next = setIn(root, path.split("."), value, keepEmpty);
   return isRecord(next) ? next : {};
 }
 
@@ -61,7 +64,8 @@ export function moveItem(root: Draft, path: string, index: number, by: -1 | 1): 
 }
 
 export function removeItem(root: Draft, path: string, index: number): Draft {
-  return setPath(root, path, listAt(root, path).filter((_, i) => i !== index));
+  // Removing the last item leaves an empty list, not a missing one: required lists may have no items.
+  return setPath(root, path, listAt(root, path).filter((_, i) => i !== index), true);
 }
 
 const blankJob = (n: number): Record<string, string> => ({ title: "", detail: "", lane: "", meta: "", icon: n === 1 ? "pytorch" : n === 2 ? "wandb" : "hugging-face" });
