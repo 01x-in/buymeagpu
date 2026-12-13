@@ -69,9 +69,13 @@ describe("runPriceCheck", () => {
   });
 
   it("refuses a quote that isn't whole positive cents", async () => {
-    const report = await runPriceCheck(repo, [source("a", { "rtx-5090": 1999.99 })], NOW);
+    // 189,900.5¢ sits inside the half-to-double band around the 199,900¢ list price: only the fraction is wrong.
+    const report = await runPriceCheck(repo, [source("a", { "rtx-5090": 189_900.5, "arc-b580": -100 })], NOW);
     expect(repo.saved).toEqual([]);
-    expect(report.skipped).toContainEqual({ gpuId: "rtx-5090", reason: "out-of-range" });
+    expect(report.skipped).toEqual([
+      { gpuId: "rtx-5090", reason: "out-of-range" },
+      { gpuId: "arc-b580", reason: "out-of-range" },
+    ]);
   });
 });
 

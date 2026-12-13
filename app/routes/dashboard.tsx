@@ -6,13 +6,13 @@ import { ChipIcon } from "~/components/chip-icon";
 import { PageShell } from "~/components/page-shell";
 import { getDb } from "~/db/client";
 import { d1AccountsRepo, d1ProfilePagesRepo, getDashboardData, listActiveGpus, priceHistory } from "~/db/repo.server";
-import { priceSummary } from "~/server/prices";
-
-const DAY_MS = 86_400_000;
 import { formatUsd } from "~/lib/goal";
 import { chooseGoal, ensureUser } from "~/server/accounts";
+import { priceSummary } from "~/server/prices";
 import { getSignedInPerson } from "~/server/session.server";
 import type { Route } from "./+types/dashboard";
+
+const DAY_MS = 86_400_000;
 
 export type PickGpu = { id: string; name: string; vramGb: number; currentPriceCents: number };
 export type CurrentGoal = { gpuId: string; gpuName: string; targetCents: number; raisedCents: number };
@@ -31,6 +31,8 @@ export type DashboardProps =
       prices?: PriceNote | null;
       /** The profile page: published at least once, and whether the draft has changes not published yet. */
       page?: { published: boolean; unpublished: boolean };
+      /** Set when the last goal choice failed, from ?goal= after the action redirects. */
+      goalError?: "unknown-gpu" | null;
     };
 
 export type PriceNote = { checkedAt: number; lowest30dCents: number | null };
@@ -53,19 +55,21 @@ export async function loader({ request }: Route.LoaderArgs): Promise<DashboardPr
   const params = new URL(request.url).searchParams;
   const preselect = params.get("gpu");
   const err = params.get("payouts");
-  const goalGpu = data.goal ? catalog.find((g) => g.id === data.goal?.gpuId) : undefined;
-  const history = goalGpu ? priceSummary(await priceHistory(db, goalGpu.id, Date.now() - 30 * DAY_MS)) : null;
+  // The goal's card comes from getDashboardData, not the catalog, so its price notes stay after it leaves the catalog.
+  const goal = data.goal;
+  const history = goal ? priceSummary(await priceHistory(db, goal.gpuId, Date.now() - 30 * DAY_MS)) : null;
   const pageRow = await d1ProfilePagesRepo(db).find(person.id);
   return {
     signedIn: true,
     handle: data.handle,
     page: { published: pageRow?.publishedJson != null, unpublished: pageRow !== null && pageRow.draftJson !== pageRow.publishedJson },
-    goal: data.goal,
+    goal: goal ? { gpuId: goal.gpuId, gpuName: goal.gpuName, targetCents: goal.targetCents, raisedCents: goal.raisedCents } : null,
     gpus,
     preselect: gpus.some((g) => g.id === preselect) ? preselect : null,
     payouts: !data.stripeAccountId ? "none" : data.chargesEnabled && data.payoutsEnabled ? "on" : "pending",
     payoutsError: err === "unsupported-country" || err === "no-profile" ? err : null,
-    prices: goalGpu ? { checkedAt: goalGpu.priceCheckedAt, lowest30dCents: history?.lowestCents ?? null } : null,
+    prices: goal ? { checkedAt: goal.priceCheckedAt, lowest30dCents: history?.lowestCents ?? null } : null,
+    goalError: params.get("goal") === "unknown-gpu" ? "unknown-gpu" : null,
   };
 }
 
@@ -75,7 +79,9 @@ export async function action({ request }: Route.ActionArgs): Promise<Response> {
   const person = await getSignedInPerson(request);
   if (!person) throw redirect("/dashboard");
   const parsed = goalForm.safeParse(Object.fromEntries(await request.formData()));
-  if (parsed.success) await chooseGoal(d1AccountsRepo(getDb(env.DB)), person.id, parsed.data.gpuId, Date.now());
+  if (!parsed.success) return redirect("/dashboard?goal=unknown-gpu");
+  const result = await chooseGoal(d1AccountsRepo(getDb(env.DB)), person.id, parsed.data.gpuId, Date.now());
+  if (!result.ok) return redirect(result.reason === "no-handle" ? "/start" : "/dashboard?goal=unknown-gpu");
   return redirect("/dashboard");
 }
 
@@ -157,6 +163,7 @@ export function DashboardPage(props: DashboardProps): React.JSX.Element {
               <p className="kick">Your page: buymeagpu.com/{props.handle}</p>
               <h1 id="dash-h" className="page-h">Your GPU goal</h1>
               {props.page && <PageStatus page={props.page} />}
+              {props.goalError === "unknown-gpu" && <p className="err" role="status">That card isn't in the catalog any more. Pick another.</p>}
               {props.goal ? <GoalSummary goal={props.goal} prices={props.prices ?? null} /> : <p className="notice">Pick the card you need. You can change it later.</p>}
               <Payouts status={props.payouts} error={props.payoutsError} />
               <Form method="post" className="gpu-pick" aria-label="Choose your goal card">

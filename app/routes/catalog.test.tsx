@@ -27,9 +27,11 @@ describe("catalog page", () => {
     expect(text).toContain("Price checked Dec 10, 2026");
   });
 
-  it("links each card to the dashboard with the card chosen", () => {
-    expect(html).toContain('href="/dashboard?gpu=rtx-5090"');
-    expect(html).toContain('href="/dashboard?gpu=arc-b580"');
+  it("links each card to the dashboard with that same card chosen", () => {
+    const cards = [...html.matchAll(/<article[^>]*>[\s\S]*?<\/article>/g)].map((m) => m[0]);
+    const linkFor = (name: string) => cards.find((c) => c.includes(name))?.match(/<a[^>]*href="([^"]+)"/)?.[1];
+    expect(linkFor("GeForce RTX 5090")).toBe("/dashboard?gpu=rtx-5090");
+    expect(linkFor("Arc B580")).toBe("/dashboard?gpu=arc-b580");
   });
 
   it("says so when the catalog is empty", () => {
