@@ -238,7 +238,14 @@ A cron trigger runs once a day (for example 06:00 UTC):
 3. Write a `price_checks` row and update `gpus.current_price_cents`, `price_source` and `price_checked_at`.
 4. If no source answers for a card, keep the last price and its date. The page always shows "price checked on <date>".
 
-Price sources are behind one interface (`PriceSource.getPrice(gpu): Promise<PriceResult | null>`), so retailers can be added one at a time. Possible sources: retailer product APIs we get access to, and affiliate APIs that open after sales. No scraping.
+Price sources are behind one interface (`PriceSource.getPrice(gpu): Promise<PriceQuote | null>`, `app/server/prices.ts`), so retailers can be added one at a time. No scraping.
+
+- **First source: Best Buy's Products API** (US). Needs `BESTBUY_API_KEY` and a `bestbuy_sku` on each card; cards without a SKU are skipped.
+- **The lowest plausible quote wins.** A quote under half or over double the list price is dropped as bad data.
+- **One transaction per card:** the `price_checks` row, the card's current price and the targets of its active goals change together.
+- **A source error doesn't stop the run.** It is reported in the run's log line, and that card keeps its last price and check date.
+- **The cron runs at 06:00 UTC** (`triggers.crons` in `wrangler.jsonc`). With no source configured it logs that and changes nothing.
+- **The dashboard shows** when the goal card's price was last checked and its lowest price in the last 30 days.
 
 ### 7.3 Goal amount when the price changes
 
@@ -287,7 +294,7 @@ There is no staging step (decided 2026-12-11): releases go from local straight t
 
 1. **Countries: decided 2026-12-10.** v1 accepts creators only from countries where Stripe offers Connect Express accounts with direct charges. Other countries, India first, come later (section 14).
 2. **Currency.** USD only for v1, or the creator's local currency?
-3. **Goal amount when prices move.** Follow today's price (proposed), or lock the price when the goal is set?
+3. **Goal amount when prices move: built 2026-12-11.** The goal follows today's price: each daily check moves active goals for that card to the new price, as the landing page FAQ says. Money already raised stays.
 4. **When a goal is funded.** Stop taking money, or keep it open for the next card?
 5. **Pricing.** Free with no platform fee (current copy), a small platform fee, or retailer referral income.
 6. **Proof of purchase.** Ask funded creators to post a receipt or photo, and show a badge on their page?

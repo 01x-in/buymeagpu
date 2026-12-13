@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { AccountsRepo } from "~/server/accounts";
 import type { PaymentsRepo } from "~/server/payments";
+import type { PricesRepo } from "~/server/prices";
 import type { Db } from "./client";
-import { contributions, goals, gpus, profiles, users, webhookEvents, type Gpu } from "./schema";
+import { contributions, goals, gpus, priceChecks, profiles, users, webhookEvents, type Gpu } from "./schema";
 
 export function d1AccountsRepo(db: Db): AccountsRepo {
   return {
@@ -46,10 +47,13 @@ export function d1AccountsRepo(db: Db): AccountsRepo {
       return (await db.select().from(goals).where(and(eq(goals.userId, userId), eq(goals.status, "active"))).get()) ?? null;
     },
     async upsertActiveGoal(row) {
+      // Read the card's price in the same statement: a price check that lands after chooseGoal read the card
+      // can't be undone by the older price it passed in, which is only the fallback.
+      const targetCents = sql<number>`coalesce((select ${gpus.currentPriceCents} from ${gpus} where ${gpus.id} = ${row.gpuId}), ${row.targetCents})`;
       await db
         .insert(goals)
-        .values(row)
-        .onConflictDoUpdate({ target: goals.id, set: { gpuId: row.gpuId, targetCents: row.targetCents } });
+        .values({ ...row, targetCents })
+        .onConflictDoUpdate({ target: goals.id, set: { gpuId: row.gpuId, targetCents } });
     },
   };
 }
@@ -141,6 +145,40 @@ export function d1PaymentsRepo(db: Db): PaymentsRepo {
   };
 }
 
+export function d1PricesRepo(db: Db): PricesRepo {
+  return {
+    async listActiveGpus() {
+      return db
+        .select({
+          id: gpus.id,
+          name: gpus.name,
+          listPriceCents: gpus.listPriceCents,
+          currentPriceCents: gpus.currentPriceCents,
+          bestbuySku: gpus.bestbuySku,
+        })
+        .from(gpus)
+        .where(eq(gpus.active, true));
+    },
+    async savePrice(gpuId, quote, at) {
+      // One batch, one transaction: the history row, the card's price and its goals' targets change together.
+      await db.batch([
+        db.insert(priceChecks).values({ gpuId, priceCents: quote.priceCents, source: quote.source, checkedAt: at }),
+        db.update(gpus).set({ currentPriceCents: quote.priceCents, priceSource: quote.source, priceCheckedAt: at }).where(eq(gpus.id, gpuId)),
+        db.update(goals).set({ targetCents: quote.priceCents }).where(and(eq(goals.gpuId, gpuId), eq(goals.status, "active"))),
+      ]);
+    },
+  };
+}
+
+/** Price checks for a card since a time, oldest first. */
+export async function priceHistory(db: Db, gpuId: string, since: number): Promise<Array<{ priceCents: number; checkedAt: number }>> {
+  return db
+    .select({ priceCents: priceChecks.priceCents, checkedAt: priceChecks.checkedAt })
+    .from(priceChecks)
+    .where(and(eq(priceChecks.gpuId, gpuId), gte(priceChecks.checkedAt, since)))
+    .orderBy(asc(priceChecks.checkedAt));
+}
+
 /** The catalog, most expensive first. */
 export async function listActiveGpus(db: Db): Promise<Gpu[]> {
   return db.select().from(gpus).where(eq(gpus.active, true)).orderBy(desc(gpus.currentPriceCents));
@@ -151,7 +189,8 @@ export type DashboardData = {
   stripeAccountId: string | null;
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
-  goal: { gpuId: string; gpuName: string; targetCents: number; raisedCents: number } | null;
+  /** priceCheckedAt comes from the goal's own card, which may have left the catalog since. */
+  goal: { gpuId: string; gpuName: string; targetCents: number; raisedCents: number; priceCheckedAt: number } | null;
 };
 
 export async function getDashboardData(db: Db, userId: string): Promise<DashboardData> {
@@ -166,7 +205,13 @@ export async function getDashboardData(db: Db, userId: string): Promise<Dashboar
     .where(eq(profiles.userId, userId))
     .get();
   const goal = await db
-    .select({ gpuId: goals.gpuId, gpuName: gpus.name, targetCents: goals.targetCents, raisedCents: goals.raisedCents })
+    .select({
+      gpuId: goals.gpuId,
+      gpuName: gpus.name,
+      targetCents: goals.targetCents,
+      raisedCents: goals.raisedCents,
+      priceCheckedAt: gpus.priceCheckedAt,
+    })
     .from(goals)
     .innerJoin(gpus, eq(gpus.id, goals.gpuId))
     .where(and(eq(goals.userId, userId), eq(goals.status, "active")))

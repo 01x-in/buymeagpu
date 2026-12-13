@@ -66,3 +66,19 @@ Locally, forward events with the Stripe CLI: `stripe listen --forward-connect-to
 
 Without the keys the app still runs: goal pages say they can't take payments, and the webhook answers 503.
 
+## Prices (milestone 5)
+
+The daily price check runs at 06:00 UTC on beta and production. It needs one secret per price source; with none it logs "no price sources configured" and leaves prices alone.
+
+| Name | Where it comes from |
+|---|---|
+| `BESTBUY_API_KEY` | developer.bestbuy.com (free key) |
+
+Best Buy needs each card's SKU in the `gpus.bestbuy_sku` column, for example:
+
+```bash
+npx wrangler d1 execute DB --remote --command "UPDATE gpus SET bestbuy_sku='<sku>' WHERE id='rtx-5090'"
+```
+
+To run the check locally: `curl "http://localhost:5173/cdn-cgi/handler/scheduled?cron=0+6+*+*+*"` while `npm run dev` is running.
+

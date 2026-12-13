@@ -13,6 +13,7 @@
 	"observability": { "enabled": true },
 	"upload_source_maps": true,
 	"routes": [{ "pattern": "buymeagpu.com", "custom_domain": true }],
+	"triggers": { "crons": ["0 6 * * *"] },
 	"d1_databases": [
 		{
 			"binding": "DB",
@@ -25,6 +26,7 @@
 		"beta": {
 			"name": "buymeagpu-beta",
 			"routes": [{ "pattern": "beta.buymeagpu.com", "custom_domain": true }],
+			"triggers": { "crons": ["0 6 * * *"] },
 			"d1_databases": [
 				{
 					"binding": "DB",

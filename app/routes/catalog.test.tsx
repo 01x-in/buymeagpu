@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { CatalogPage } from "./catalog";
 
 const gpus = [
-  { id: "rtx-5090", maker: "NVIDIA" as const, name: "GeForce RTX 5090", vramGb: 32, listPriceCents: 199_900, currentPriceCents: 189_900, priceSource: "list", priceCheckedAt: Date.UTC(2026, 11, 10), active: true },
-  { id: "arc-b580", maker: "Intel" as const, name: "Arc B580", vramGb: 12, listPriceCents: 24_900, currentPriceCents: 24_900, priceSource: "list", priceCheckedAt: Date.UTC(2026, 11, 10), active: true },
+  { id: "rtx-5090", maker: "NVIDIA" as const, name: "GeForce RTX 5090", vramGb: 32, listPriceCents: 199_900, currentPriceCents: 189_900, priceSource: "list", priceCheckedAt: Date.UTC(2026, 11, 10), active: true, bestbuySku: null },
+  { id: "arc-b580", maker: "Intel" as const, name: "Arc B580", vramGb: 12, listPriceCents: 24_900, currentPriceCents: 24_900, priceSource: "list", priceCheckedAt: Date.UTC(2026, 11, 10), active: true, bestbuySku: null },
 ];
 
 const html = renderToString(<CatalogPage gpus={gpus} />);
