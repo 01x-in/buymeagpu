@@ -162,6 +162,41 @@ describe("comma-separated fields", () => {
 });
 
 describe("number lists", () => {
+  it("keeps Publish off while a number list holds a word, so the older draft can't go out", async () => {
+    render(<ProfileEditor {...base} />);
+    const publish = (): HTMLElement => screen.getByRole("button", { name: "Publish changes" });
+    expect(publish().hasAttribute("disabled")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Blend" }));
+    const values = screen.getAllByLabelText("Values")[0];
+    if (!(values instanceof HTMLInputElement)) throw new Error("no Values field");
+
+    fireEvent.change(values, { target: { value: "1, 2, nope" } });
+    await settle();
+    expect(publish().hasAttribute("disabled")).toBe(true);
+    expect(status()).toBe("Not saved: fix the field marked in red to save and publish.");
+    fireEvent.click(publish());
+    await settle(1500);
+    expect(sent).toEqual([]);
+
+    fireEvent.change(values, { target: { value: "1, 2, 3" } });
+    await settle();
+    expect(publish().hasAttribute("disabled")).toBe(false);
+  });
+
+  it("lets Publish back on when the field with the word goes away", async () => {
+    render(<ProfileEditor {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Blend" }));
+    const values = screen.getAllByLabelText("Values")[0];
+    if (!(values instanceof HTMLInputElement)) throw new Error("no Values field");
+    fireEvent.change(values, { target: { value: "1, nope" } });
+    await settle();
+    expect(screen.getByRole("button", { name: "Publish changes" }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show a chart" }));
+    await settle();
+    expect(screen.getByRole("button", { name: "Publish changes" }).hasAttribute("disabled")).toBe(false);
+  });
+
   it("refuses a word among the numbers instead of saving the numbers around it", async () => {
     render(<ProfileEditor {...base} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Blend" }));

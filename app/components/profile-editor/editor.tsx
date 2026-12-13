@@ -75,7 +75,7 @@ const sameList = (a: readonly unknown[], b: unknown): boolean =>
  * A number list with a word in it is not sent at all: the field says which entry to fix, rather than saving the
  * numbers around it and showing "Saved" for a value that would vanish on reload.
  */
-function CsvField({ label, help, error, value, numbers, onChange }: { label: string; help: string; error?: string; value: unknown; numbers: boolean; onChange: (list: Array<string | number>) => void }): React.JSX.Element {
+function CsvField({ label, help, error, value, numbers, onChange, onValidity }: { label: string; help: string; error?: string; value: unknown; numbers: boolean; onChange: (list: Array<string | number>) => void; onValidity: (valid: boolean) => void }): React.JSX.Element {
   const [raw, setRaw] = useState(() => csv(value));
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
@@ -85,6 +85,11 @@ function CsvField({ label, help, error, value, numbers, onChange }: { label: str
   }
   const parsed = parseCsv(raw, numbers);
   const shownError = parsed.ok ? error : `“${parsed.bad}” isn't a number. Fix it to save these values.`;
+  // Tell the editor while this field holds text it won't save, so Publish waits; a field that goes away is valid again.
+  const report = useRef(onValidity);
+  report.current = onValidity;
+  useEffect(() => report.current(parsed.ok), [parsed.ok]);
+  useEffect(() => () => report.current(true), []);
   return (
     <Field
       label={label}
@@ -121,6 +126,16 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
   // A field's error shows once the owner has changed it, or for every field after a Publish attempt.
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
+  // Fields whose text can't be saved as typed (a word in a number list). Publishing waits until there are none.
+  const [invalid, setInvalid] = useState<ReadonlySet<string>>(new Set());
+  const markValid = (path: string, valid: boolean): void =>
+    setInvalid((set) => {
+      if (valid === !set.has(path)) return set;
+      const next = new Set(set);
+      if (valid) next.delete(path);
+      else next.add(path);
+      return next;
+    });
   const touch = (path: string): void => setTouched((t) => (t.has(path) ? t : new Set(t).add(path)));
   const shown = (key: string): string | undefined => {
     if (!errors[key]) return undefined;
@@ -220,6 +235,7 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
 
   async function publish(): Promise<void> {
     setShowAll(true);
+    if (invalid.size > 0) return;
     if (!(await saveDraft())) return;
     setMessage("Publishing");
     const { status, json } = await send(api, { intent: "publish", version: version.current });
@@ -269,7 +285,7 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
     <Field label={label} value={str(getPath(draft, path))} onChange={(v) => { touch(path); setField(path, opts.kind === "number" ? toNumber(v) : v); }} error={shown(path)} {...opts} placeholder={opts.placeholder ?? hints[path]} />
   );
   const fcsv = (path: string, label: string, help: string, numbers = false): React.JSX.Element => (
-    <CsvField label={label} help={help} error={shown(path)} value={getPath(draft, path)} numbers={numbers} onChange={(parts) => { touch(path); setField(path, parts); }} />
+    <CsvField label={label} help={help} error={shown(path)} value={getPath(draft, path)} numbers={numbers} onChange={(parts) => { touch(path); setField(path, parts); }} onValidity={(valid) => markValid(path, valid)} />
   );
   const listOf = (path: string, opts: { min?: number; max: number; addLabel: string; blank: unknown; title: (it: Record<string, unknown>) => string; icon?: boolean; render: (p: string) => React.ReactNode }): React.JSX.Element => (
     <>
@@ -316,7 +332,7 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
     <div className="shell">
       <aside className="panel" aria-label="Your page's fields">
         <div className="panel__bar">
-          <span className={`save save--${saved}`} role="status">{message}</span>
+          <span className={`save save--${invalid.size > 0 ? "incomplete" : saved}`} role="status">{invalid.size > 0 ? "Not saved: fix the field marked in red to save and publish." : message}</span>
           {confirmDiscard ? (
             <span className="confirm-inline">
               Discard changes since you last published?
@@ -326,7 +342,7 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
           ) : (
             <>
               {page.published !== null && unpublished && <button type="button" className="btn btn--quiet btn--sm" onClick={() => setConfirmDiscard(true)}>Discard changes</button>}
-              <button type="button" className="btn btn--primary btn--sm" disabled={!unpublished || saved === "saving"} onClick={() => void publish()}>Publish changes</button>
+              <button type="button" className="btn btn--primary btn--sm" disabled={!unpublished || saved === "saving" || invalid.size > 0} onClick={() => void publish()}>Publish changes</button>
             </>
           )}
         </div>
