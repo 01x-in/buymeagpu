@@ -183,6 +183,29 @@ describe("number lists", () => {
     expect(publish().hasAttribute("disabled")).toBe(false);
   });
 
+  it("stops before publishing when a number list turns invalid while Publish's save is still pending", async () => {
+    render(<ProfileEditor {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Blend" }));
+    const values = screen.getAllByLabelText("Values")[0];
+    if (!(values instanceof HTMLInputElement)) throw new Error("no Values field");
+
+    // A valid edit, then Publish at once: Publish saves the draft first, and that save is left waiting.
+    type("Role", "Sorcerer");
+    fireEvent.click(screen.getByRole("button", { name: "Publish changes" }));
+    await settle();
+    expect(intents()).toEqual(["save"]);
+
+    // While the save is out, the number list gets a word in it.
+    fireEvent.change(values, { target: { value: "1, 2, nope" } });
+    await settle();
+
+    await act(async () => sent[0]?.answer(200, { version: 5 }));
+    await settle(1500);
+
+    expect(intents()).toEqual(["save"]);
+    expect(status()).toBe("Not saved: fix the field marked in red to save and publish.");
+  });
+
   it("lets Publish back on when the field with the word goes away", async () => {
     render(<ProfileEditor {...base} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Blend" }));

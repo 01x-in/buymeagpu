@@ -127,15 +127,19 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
   // Fields whose text can't be saved as typed (a word in a number list). Publishing waits until there are none.
+  // The ref is the live answer, set the moment a field reports; publish() reads it after its awaited save, when the
+  // `invalid` its closure captured may be stale. The state copy drives the button and the status line.
   const [invalid, setInvalid] = useState<ReadonlySet<string>>(new Set());
-  const markValid = (path: string, valid: boolean): void =>
-    setInvalid((set) => {
-      if (valid === !set.has(path)) return set;
-      const next = new Set(set);
-      if (valid) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+  const invalidNow = useRef<ReadonlySet<string>>(invalid);
+  const markValid = (path: string, valid: boolean): void => {
+    const set = invalidNow.current;
+    if (valid === !set.has(path)) return;
+    const next = new Set(set);
+    if (valid) next.delete(path);
+    else next.add(path);
+    invalidNow.current = next;
+    setInvalid(next);
+  };
   const touch = (path: string): void => setTouched((t) => (t.has(path) ? t : new Set(t).add(path)));
   const shown = (key: string): string | undefined => {
     if (!errors[key]) return undefined;
@@ -235,8 +239,10 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
 
   async function publish(): Promise<void> {
     setShowAll(true);
-    if (invalid.size > 0) return;
+    if (invalidNow.current.size > 0) return;
     if (!(await saveDraft())) return;
+    // A field may have turned invalid while the save was out: the draft just saved isn't what the screen shows.
+    if (invalidNow.current.size > 0) return;
     setMessage("Publishing");
     const { status, json } = await send(api, { intent: "publish", version: version.current });
     if (status === 200 && typeof json.version === "number") {
