@@ -57,9 +57,14 @@ function enqueue<T>(queue: React.MutableRefObject<Promise<unknown>>, task: () =>
   return next;
 }
 
-const parseCsv = (s: string, numbers: boolean): Array<string | number> => {
+type CsvParse = { ok: true; list: Array<string | number> } | { ok: false; bad: string };
+
+/** Splits on commas and drops blank entries. In a number list, any entry that isn't a number fails the whole list. */
+const parseCsv = (s: string, numbers: boolean): CsvParse => {
   const parts = s.split(",").map((p) => p.trim()).filter(Boolean);
-  return numbers ? parts.map(Number).filter((n) => Number.isFinite(n)) : parts;
+  if (!numbers) return { ok: true, list: parts };
+  const bad = parts.find((p) => !Number.isFinite(Number(p)));
+  return bad === undefined ? { ok: true, list: parts.map(Number) } : { ok: false, bad };
 };
 const sameList = (a: readonly unknown[], b: unknown): boolean =>
   (Array.isArray(b) ? b : []).length === a.length && a.every((x, i) => Array.isArray(b) && b[i] === x);
@@ -67,15 +72,32 @@ const sameList = (a: readonly unknown[], b: unknown): boolean =>
 /**
  * A comma-separated list. The input keeps what the owner typed, trailing comma and all, and the draft gets the
  * parsed list; the text is only rebuilt when the list changes from outside (a template, a section switched back on).
+ * A number list with a word in it is not sent at all: the field says which entry to fix, rather than saving the
+ * numbers around it and showing "Saved" for a value that would vanish on reload.
  */
 function CsvField({ label, help, error, value, numbers, onChange }: { label: string; help: string; error?: string; value: unknown; numbers: boolean; onChange: (list: Array<string | number>) => void }): React.JSX.Element {
   const [raw, setRaw] = useState(() => csv(value));
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
     setSeen(value);
-    if (!sameList(parseCsv(raw, numbers), value)) setRaw(csv(value));
+    const typed = parseCsv(raw, numbers);
+    if (!(typed.ok && sameList(typed.list, value))) setRaw(csv(value));
   }
-  return <Field label={label} value={raw} help={help} error={error} onChange={(v) => { setRaw(v); onChange(parseCsv(v, numbers)); }} />;
+  const parsed = parseCsv(raw, numbers);
+  const shownError = parsed.ok ? error : `“${parsed.bad}” isn't a number. Fix it to save these values.`;
+  return (
+    <Field
+      label={label}
+      value={raw}
+      help={help}
+      error={shownError}
+      onChange={(v) => {
+        setRaw(v);
+        const next = parseCsv(v, numbers);
+        if (next.ok) onChange(next.list);
+      }}
+    />
+  );
 }
 
 function errorsOf(json: Record<string, unknown>): Record<string, string> {

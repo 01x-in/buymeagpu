@@ -160,6 +160,9 @@ h1.bar__title { margin: 0; font-size: 15px; font-weight: 500; }
    sliver (or running off a 320px screen). The page scrolls as one; the preview keeps a usable height below the form. */
 @media (max-width: 900px) {
   .shell { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100vh; }
-  .panel { overflow-y: visible; border-right: 0; border-bottom: 1px solid var(--line); }
+  /* clip, not hidden: hidden makes the panel a scroll box, and the Publish bar would stick to it instead of the page.
+     The bar sticks just under the fixed top bar. */
+  .panel { overflow: clip; border-right: 0; border-bottom: 1px solid var(--line); }
+  .panel__bar { top: var(--bar); }
   .preview { height: 85vh; min-height: 480px; }
 }

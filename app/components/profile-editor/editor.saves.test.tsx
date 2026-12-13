@@ -160,3 +160,26 @@ describe("comma-separated fields", () => {
     expect(sent[0]?.body).toMatchObject({ document: { projects: { featured: { tags: ["vision", "mri"] } } } });
   });
 });
+
+describe("number lists", () => {
+  it("refuses a word among the numbers instead of saving the numbers around it", async () => {
+    render(<ProfileEditor {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Blend" }));
+    const values = screen.getAllByLabelText("Values")[0];
+    if (!(values instanceof HTMLInputElement)) throw new Error("no Values field");
+    const before = values.value;
+
+    fireEvent.change(values, { target: { value: "1, 2, nope" } });
+    await settle(1500);
+
+    expect(values.value).toBe("1, 2, nope");
+    expect(screen.getByText("“nope” isn't a number. Fix it to save these values.")).toBeTruthy();
+    expect(sent).toEqual([]);
+
+    fireEvent.change(values, { target: { value: "1, 2, 3" } });
+    await settle(1500);
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0]?.body)).toContain('{"label":"Blend","values":[1,2,3]}');
+    expect(before).toContain("0.071");
+  });
+});

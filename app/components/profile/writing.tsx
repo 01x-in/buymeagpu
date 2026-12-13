@@ -61,9 +61,10 @@ export function WritingSection({ person, writing, links }: { person: ProfilePers
 /**
  * Decimals for a chart's labels, from the gap between its ticks: enough that neighbouring ticks read differently
  * (one digit past the gap's first significant digit), so 0 to 0.001 is not labelled 0, 0, 0, 0. At most six.
+ * The gap is taken whichever way round min and max are: a set min above the data still gets a real precision.
  */
 export function chartDecimals(min: number, max: number): number {
-  const step = (max - min) / 3 || Math.abs(max) || 1;
+  const step = Math.abs(max - min) / 3 || Math.abs(max) || 1;
   return Math.min(6, Math.max(0, Math.ceil(-Math.log10(step)) + 1));
 }
 
