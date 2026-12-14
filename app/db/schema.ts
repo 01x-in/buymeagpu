@@ -36,6 +36,10 @@ export const users = sqliteTable("users", {
   id: text("id").primaryKey(),
   githubLogin: text("github_login"),
   name: text("name").notNull(),
+  /** Set in the profile editor (plan-profile-editor.md): an optional title, and the name in two parts. */
+  title: text("title", { enum: ["Dr", "Prof", "Mr", "Mrs", "Ms", "Miss", "Mx"] }),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
   avatarUrl: text("avatar_url"),
   createdAt: integer("created_at").notNull(),
 });
@@ -81,6 +85,8 @@ export const contributions = sqliteTable(
     stripeCheckoutSessionId: text("stripe_checkout_session_id").notNull().unique(),
     stripePaymentIntentId: text("stripe_payment_intent_id").unique(),
     status: text("status", { enum: ["pending", "succeeded", "failed", "refunded", "disputed"] }).notNull().default("pending"),
+    /** The owner hid the supporter's note from their page; the chip-in still counts. */
+    noteHidden: integer("note_hidden", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [index("contributions_goal").on(t.goalId)],
@@ -92,3 +98,26 @@ export const webhookEvents = sqliteTable("webhook_events", {
   type: text("type").notNull(),
   receivedAt: integer("received_at").notNull(),
 });
+
+/** One profile page per owner: the editor's draft and the published document, as JSON checked by
+ *  app/lib/profile-document.ts. `version` moves on every write, so a stale save is refused. */
+export const profilePages = sqliteTable("profile_pages", {
+  userId: text("user_id").primaryKey().references(() => users.id),
+  draftJson: text("draft_json").notNull(),
+  publishedJson: text("published_json"),
+  schemaVersion: integer("schema_version").notNull().default(1),
+  version: integer("version").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+  publishedAt: integer("published_at"),
+});
+
+/** An old page link that still leads to its owner for a while after the link changed. */
+export const handleRedirects = sqliteTable(
+  "handle_redirects",
+  {
+    oldHandle: text("old_handle").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => [index("handle_redirects_user").on(t.userId)],
+);

@@ -1,7 +1,11 @@
-import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useMatches, useRouteError } from "react-router";
 
+import { KIT_HTML_ATTRIBUTES, type PageStyles, stylesOf } from "~/components/profile/kit";
 import type { Route } from "./+types/root";
-import "./app.css";
+// Linked rather than imported: pages built with the design kit (a route handle of { styles: "kit" }) load the
+// kit's stylesheets instead, since app.css styles the same elements (h1, footer, .wrap) differently, and the
+// profile editor ({ styles: "own" }) links only its own.
+import appCss from "./app.css?url";
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
@@ -14,12 +18,18 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const matches = useMatches();
+  const error = useRouteError();
+  // An error page always uses app.css: the error boundary below is built with its classes.
+  const styles: PageStyles = error ? "app" : (matches.map((m) => stylesOf(m.handle)).find((s) => s !== "app") ?? "app");
+  const kit = styles === "kit";
   return (
-    <html lang="en">
+    <html lang="en" {...(kit ? KIT_HTML_ATTRIBUTES : {})}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#ffffff" />
+        {styles === "app" && <link rel="stylesheet" href={appCss} />}
         <Meta />
         <Links />
       </head>

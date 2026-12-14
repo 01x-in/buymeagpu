@@ -51,6 +51,16 @@ If a release breaks something, `npx wrangler rollback` returns to the previous v
 2. `npm run deploy:beta`
 3. Check https://beta.buymeagpu.com/healthz
 
+## Signing in locally (until Clerk)
+
+`getSignedInPerson` returns nobody until Clerk is wired in. To try the dashboard and the profile editor with `npm run dev`, add the id of a local `users` row to `.dev.vars`:
+
+```
+DEV_SIGNED_IN_USER=user_local_tina
+```
+
+It only works in `npm run dev`: builds drop the branch that reads it, so production and beta never see it.
+
 ## Stripe (milestone 3)
 
 Payments need two secrets. Locally they go in `.dev.vars` (git-ignored); on beta and production, set them with `npx wrangler secret put <NAME>` (add `--env beta` for beta).

@@ -20,3 +20,22 @@ export function badgeResponse(goal: BadgeGoal | null): Response {
     },
   });
 }
+
+export type BadgeLookup = {
+  /** The handle's active goal, or null when it has none or no page. */
+  goal(handle: string): Promise<BadgeGoal | null>;
+  /** The current handle an old, unexpired link moved to, or null. */
+  movedTo(handle: string): Promise<string | null>;
+};
+
+/**
+ * The badge for a handle. A link changed in the last 90 days sends its old badge URL on to the new one, temporary
+ * and uncached like the page redirect, so READMEs that embed the old badge keep showing the real goal.
+ */
+export async function badgeFor(lookup: BadgeLookup, handle: string): Promise<Response> {
+  const goal = await lookup.goal(handle);
+  if (goal) return badgeResponse(goal);
+  const moved = await lookup.movedTo(handle);
+  if (moved) return new Response(null, { status: 302, headers: { location: `/badge/${moved}.svg`, "cache-control": "no-store" } });
+  return badgeResponse(null);
+}

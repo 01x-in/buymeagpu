@@ -1,0 +1,20 @@
+{
+  "comment": "The design kit's files the profile pages use, copied from prototype/assets to public/kit by scripts/copy-kit.mjs. Only these ship; the full kit stays in the prototype.",
+  "files": [
+    "system.css", "system.js",
+    "ui/cards.css", "ui/base.css", "ui/ui.js",
+    "motion/motion.css", "motion/motion.js",
+    "backgrounds/backgrounds.css",
+    "layout/layout.css", "layout/layout.js",
+    "icons/icon.css",
+    "diagrams/diagram.css", "diagrams/diagram.js", "diagrams/mount.js", "diagrams/presets.json",
+    "effects/fx.js", "effects/silk-folds/effect.js", "effects/silk-folds/meta.json",
+    "moments/moments.js", "moments/lib.js", "moments/letters-assemble/moment.js", "moments/letters-assemble/moment.css",
+    "icons/github.svg", "icons/hugging-face.svg", "icons/kaggle.svg", "icons/arxiv.svg", "icons/googlescholar.svg",
+    "icons/orcid.svg", "icons/linkedin.svg", "icons/wandb.svg", "icons/googlecolab.svg", "icons/jupyter.svg",
+    "icons/docker.svg", "icons/youtube.svg", "icons/pytorch.svg", "icons/nvidia.svg", "icons/amd.svg", "icons/stripe.svg",
+    "icons/ui-calendar.svg", "icons/ui-gauge.svg", "icons/ui-server.svg", "icons/ui-tags.svg", "icons/ui-bot.svg",
+    "icons/ui-zap.svg", "icons/ui-cpu.svg", "icons/ui-microchip.svg", "icons/ui-audio-lines.svg",
+    "icons/icons-credits.json"
+  ]
+}

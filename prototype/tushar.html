@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sage" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rafael Quintero: GPU fund for speech recognition research | Buy me a GPU</title>
+<meta name="description" content="Rafael Quintero is raising $1,999 for a GeForce RTX 5090 to train speech recognition for Cape Verdean Creole. Chip in by card.">
+<meta property="og:type" content="profile">
+<meta property="og:title" content="Help Rafael Quintero buy an RTX 5090">
+<meta property="og:description" content="$1,243 of $1,999 raised for a GeForce RTX 5090. Chip in by card; the money goes straight to Rafael.">
+<meta property="og:image" content="share-tushar.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#ffffff">
+<!-- a profile page, served at buymeagpu.com/<handle> -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<!-- start.mjs brand --page software --bg #ffffff --ink #0b0b0b --accent #76b900 --type manrope --radius soft,
+     with the face set to the brand's own Outfit (the app's face) in place of Manrope -->
+<style>
+:root {
+  --p-bg: #ffffff; --p-surface: #f1f1f1; --p-ink: #0b0b0b; --p-muted: #6c6c6c;
+  --p-accent: #76b900; --p-accent-ink: #0b0b0b; --p-action: #76b900; --p-action-ink: #0b0b0b;
+  --p-inv-bg: #0b0b0b; --p-inv-surface: #181818; --p-inv-ink: #ffffff; --p-inv-muted: #979797;
+  --p-inv-accent: #76b900; --p-inv-accent-ink: #0b0b0b; --p-inv-action: #76b900; --p-inv-action-ink: #0b0b0b;
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-text: "Outfit", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.045em;
+  --ly-scale: 0.97;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/letters-assemble/moment.js">
+<!-- page CSS: inside the visuals only, plus the brand's text green for the focus ring
+     (the fill green #76b900 is 2.4:1 on white; #4d7a00 is the brand's text green, 5.2:1) -->
+<style>
+  :focus-visible { outline-color: #4d7a00; }
+  .t-mono { font-family: var(--font-mono); font-weight: 500; }
+
+  /* the hero's art: the goal window and the chip-in card over the effect */
+  .hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 300px; z-index: 2; }
+  .d-win { background: #fff; color: #16181a; border-radius: 14px; overflow: hidden; font-family: var(--font-text);
+           box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 30px 70px -30px rgb(0 0 0 / .45); }
+  .d-win__bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-bottom: 1px solid rgb(0 0 0 / .07); font-size: 13px; color: #5d6268; }
+  .d-win__dots { display: flex; gap: 6px; } .d-win__dots i { width: 10px; height: 10px; border-radius: 50%; background: #dcdfe2; }
+  .d-win__body { display: grid; grid-template-columns: 150px 1fr; min-height: 420px; }
+  .d-side { padding: 14px 10px; border-right: 1px solid rgb(0 0 0 / .07); display: grid; align-content: start; gap: 2px; font-size: 13px; color: #4d5257; }
+  .d-side > span { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 7px; }
+  .d-side > span.is-on { background: rgb(0 0 0 / .05); color: #16181a; font-weight: 500; }
+  .d-side > span > img { width: 14px; height: 14px; object-fit: contain; }
+  .d-side > span > i { width: 14px; height: 14px; border-radius: 4px; background: currentColor; opacity: .3; flex: none; }
+  .d-side .d-side__label { color: #6b7076; height: 26px; margin-top: 8px; }
+  .d-main { padding: 16px 18px; padding-right: var(--ly-cut-room); display: grid; align-content: start; gap: 12px; min-width: 0; }
+  .d-main__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .d-main__head h4 { font: 500 16px/1.2 var(--font-text); margin: 0; }
+  .d-main__head small { display: block; font-size: 13px; color: #6b7076; margin-top: 2px; }
+  .d-goal { display: grid; gap: 8px; padding: 12px 14px; border-radius: 10px; background: #f6f8f2; }
+  .d-goal__nums { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: #4d5257; }
+  .d-goal__nums b { font: 500 22px/1 var(--font-mono); color: #16181a; letter-spacing: -0.02em; }
+  .d-bar { height: 8px; border-radius: 99px; background: #e4e8de; overflow: hidden; }
+  .d-bar > i { display: block; height: 100%; width: var(--v, 40%); border-radius: inherit; background: #76b900; }
+  .d-tabs { display: flex; gap: 4px; font-size: 13px; } .d-tabs span { padding: 4px 10px; border-radius: 99px; color: #6b7076; } .d-tabs span.is-on { background: rgb(0 0 0 / .06); color: #16181a; font-weight: 500; }
+  .d-rows { display: grid; border-top: 1px solid rgb(0 0 0 / .07); }
+  .d-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 56px 72px; align-items: center; gap: 12px; padding: 8px 2px; border-bottom: 1px solid rgb(0 0 0 / .07); font-size: 13px; }
+  .d-av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 500; color: #16181a; }
+  .d-row b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-row small { display: block; color: #6b7076; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-row .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .d-chip { justify-self: end; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 13px; font-weight: 500; background: #edf6dc; color: #3f6400; white-space: nowrap; }
+  .d-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .d-card { background: #fff; color: #16181a; border-radius: 12px; padding: 14px 16px; font: 400 14px/1.4 var(--font-text);
+            box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 18px 44px -20px rgb(0 0 0 / .45); }
+  .d-card h5 { margin: 0; font: 500 14px/1.3 var(--font-text); }
+  .d-card__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .d-note__line { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: #3d4247; border-top: 1px solid rgb(0 0 0 / .06); }
+  .d-note__line i { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #edf6dc; color: #3f6400; font-style: normal; font-size: 13px; font-weight: 600; }
+  .d-note__line b { font-weight: 500; color: #16181a; }
+  .hero__proof { font-size: var(--t-small); color: var(--muted); }
+  .hero__who { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-5); font-size: var(--t-small); color: var(--muted); }
+  .hero__who img { width: 40px; height: 40px; border-radius: 50%; }
+  @media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 270px; } }
+  @media (max-width: 639px) { .d-win__body { grid-template-columns: 1fr; } .d-side { display: none; } .d-row { grid-template-columns: 32px minmax(0, 1fr) 72px; } .d-row .num { display: none; } }
+
+  /* #work: the app frame (sections-library.md, app-frame) */
+  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+  @media (max-width: 1023px) {
+    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .app > .app__pane--list { max-height: 252px; }
+    .app > .app__pane--list::after { display: none; }
+    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+  }
+  @media (max-width: 639px) {
+    .app.ui { grid-template-rows: minmax(0, 1fr); }
+    .app > .app__pane--list { display: none; }
+    .app > .app__pane + .app__pane { border-top: 0; }
+  }
+  .pj { font: 400 13px/1.4 var(--font-text); color: #16181a; }
+  .pj__bar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-bottom: 1px solid rgb(0 0 0 / .07); color: #5d6268; }
+  .pj__bar b { color: #16181a; font-weight: 500; }
+  .pj__tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 16px; }
+  .pj__tabs span { padding: 4px 10px; border-radius: 99px; color: #6b7076; } .pj__tabs span.is-on { background: rgb(0 0 0 / .06); color: #16181a; font-weight: 500; }
+  .pj__row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid rgb(0 0 0 / .06); }
+  .pj__row.is-on { background: #f6f8f2; box-shadow: inset 3px 0 0 #76b900; }
+  .pj__row img { width: 24px; height: 24px; object-fit: contain; }
+  .pj__row b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pj__row small { display: block; color: #6b7076; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pj__row .num { font-family: var(--font-mono); color: #4d5257; white-space: nowrap; }
+  .mc { padding: 20px 24px; display: grid; gap: 14px; align-content: start; }
+  .mc__crumb { display: flex; align-items: center; gap: 8px; color: #6b7076; }
+  .mc__crumb img { width: 18px; height: 18px; }
+  .mc h4 { margin: 0; font: 500 22px/1.2 var(--font-display); letter-spacing: -0.02em; }
+  .mc__tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mc__tags span { padding: 3px 9px; border-radius: 6px; background: rgb(0 0 0 / .05); color: #3d4247; }
+  .mc__stats { display: flex; flex-wrap: wrap; gap: 20px; color: #4d5257; }
+  .mc__stats b { font: 500 15px/1 var(--font-mono); color: #16181a; margin-right: 4px; }
+  .mc p { margin: 0; color: #3d4247; max-width: 60ch; }
+  .mc table { width: 100%; border-collapse: collapse; }
+  .mc th, .mc td { text-align: left; padding: 8px 0; border-bottom: 1px solid rgb(0 0 0 / .06); font-weight: 400; }
+  .mc th { color: #6b7076; }
+  .mc td:last-child, .mc th:last-child { text-align: right; font-family: var(--font-mono); }
+  .mc td .d-bar { width: 160px; height: 6px; display: inline-block; vertical-align: middle; }
+
+  #statement { overflow: clip; }
+  #statement .mo-la__sub { color: var(--ink); }
+  #statement .compare { margin-top: var(--s-7); max-width: 736px; }
+  @media (max-width: 639px) { #statement .compare li { grid-template-columns: minmax(0, 1fr); } #statement .compare .rows__value { grid-column: 1; grid-row: auto; text-align: left; white-space: normal; } }
+  @media (min-width: 640px) and (max-width: 1023px) { #chip-in { --h: 2 } }
+  /* #chip-in: the goal card on the lit ground */
+  .goal-frame { padding: var(--s-7) var(--s-6); --ratio: 62%; }
+  @media (max-width: 639px) { .goal-frame { --ratio: 70%; padding: var(--s-4); } .goal-card__head > .ic-tile { display: none; } .goal-card__head { grid-template-columns: minmax(0, 1fr) auto; } }
+  .goal-card { display: grid; gap: 12px; padding: 20px; }
+  .goal-card__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+  .goal-card__head b { display: block; font-weight: 500; font-size: 16px; }
+  .goal-card__head small { display: block; color: #6b7076; font-size: 13px; }
+  .goal-card__price { font: 500 20px/1 var(--font-mono); }
+  /* #papers: the icon in each row, the report on the lit ground */
+  .papers .rows__name img { display: inline-block; vertical-align: -4px; margin-right: var(--s-2); height: 20px; width: auto; }
+  .wb { position: absolute; left: var(--s-7); top: var(--s-7); right: var(--s-7); background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 30px 70px -30px rgb(0 0 0 / .45); font: 400 13px/1.4 var(--font-text); color: #16181a; }
+  .wb__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: #6b7076; margin-bottom: 8px; }
+  .wb__bar img { width: 18px; height: 18px; } .wb__bar b { flex-basis: 100%; font-weight: 500; font-size: 15px; color: #16181a; }
+  .wb__chart { display: block; width: 100%; height: auto; }
+  .wb__grid line { stroke: rgb(0 0 0 / .08); } .wb__axis text { font: 400 12px var(--font-mono); fill: #6b7076; text-anchor: end; }
+  .wb__chart polyline { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .wb__legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; }
+  .wb__legend span { display: inline-flex; align-items: center; gap: 6px; } .wb__legend span::before { content: ""; width: 10px; height: 3px; border-radius: 2px; background: var(--c); }
+  @media (max-width: 639px) { .wb { left: var(--s-4); top: var(--s-4); right: var(--s-4); padding: 12px; } .wb__legend { display: none; } }
+  /* the work window and the hero rows on a phone: lines wrap instead of being cut */
+  @media (max-width: 639px) { .d-row b, .d-row small { white-space: normal; } .mc th:nth-child(2), .mc td:nth-child(2) { display: none; } .mc tbody tr:nth-child(n+6), .mc p, .mc__tags span:nth-child(n+3), .mc__crumb, .mc__stats span:nth-child(3) { display: none; } .mc { gap: 10px; padding: 16px; } .hero__art .d-tabs, .hero__art .d-rows { display: none; } }
+  /* #chip-in: the amount choices inside the form */
+  .amounts { border: 0; margin: 0; padding: 0; grid-column: 1 / -1; display: grid; gap: var(--s-2); }
+  .amounts legend { font-size: var(--t-small); font-weight: 500; padding: 0; margin-bottom: var(--s-2); }
+  .amounts__row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+  .amounts__row label { position: relative; display: grid; place-items: center; height: 48px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: 500 16px/1 var(--font-mono); cursor: pointer; }
+  .amounts__row input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .amounts__row label:has(input:checked) { border: 2px solid var(--ink); background: #f6f8f2; }
+  .amounts__row label:has(input:focus-visible) { outline: 2px solid #4d7a00; outline-offset: 2px; }
+  .covers { grid-column: 1 / -1; margin: 0; font-size: var(--t-body); }
+  @media (max-width: 639px) { .amounts__row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<!-- type: software (a public profile page inside the Buy me a GPU app; demo owner: Rafael Quintero, /rquintero)
+     deal: hero collage, nav nav-centre (dealt nav-cards; no photographs for its panels), close close-type,
+     footer footer-dark, rhythm space, buttons solid, mark: the client's own GPU mark (dealt ring),
+     ground sage, effect silk-folds (hero art), palette: the client's brand (start.mjs brand), type manrope set in Outfit
+     moments: letters-assemble in #statement -->
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><img src="favicon.svg" alt="" width="28" height="28">Buy me a GPU</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#work">Projects</a></div>
+      <div class="nav__item"><a class="nav__link" href="#plan">Plan</a></div>
+      <div class="nav__item"><a class="nav__link" href="#papers">Papers</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="#chip-in">Chip in for the GPU</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <h1 id="hero-h">Rafael Quintero's RTX 5090 GPU fund</h1>
+        <p class="hero__lead">Rafael trains speech recognition for Cape Verdean Creole on free Colab sessions that stop after a few hours. Every dollar goes straight to his Stripe account.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="#chip-in">Chip in for the GPU</a><a class="btn btn--secondary" href="#work">See Rafael's work</a></div>
+        <p class="hero__proof"><span class="t-mono">$1,243</span> of <span class="t-mono">$1,999</span> raised from 41 supporters.</p>
+      </div>
+      <div class="hero__art span-6 start-7" data-fx="silk-folds" data-fx-seed="7" role="img" aria-label="Rafael's goal: a GeForce RTX 5090 at $1,999, $1,243 raised, with the latest chip-ins and a $25 chip-in being paid">
+        <div class="ly-piece ly-piece--main d-win" aria-hidden="true">
+          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span>buymeagpu.com/rquintero</span></div>
+          <div class="d-win__body">
+            <div class="d-side">
+              <span class="is-on"><i></i>Goal</span><span><i></i>Supporters</span><span><i></i>Projects</span><span><i></i>Papers</span>
+              <span class="d-side__label">Linked</span>
+              <span><img src="assets/icons/github.svg" alt="">GitHub</span><span><img src="assets/icons/hugging-face.svg" alt="">Hugging Face</span><span><img src="assets/icons/googlescholar.svg" alt="">Scholar</span>
+            </div>
+            <div class="d-main">
+              <div class="d-main__head"><div><h4>GeForce RTX 5090, 32 GB</h4><small>Price checked today</small></div><span class="d-chip">Active</span></div>
+              <div class="d-goal">
+                <div class="d-goal__nums"><span><b>$1,243</b> raised</span><span>of $1,999</span></div>
+                <div class="d-bar" style="--v: 62%"><i></i></div>
+                <div class="d-goal__nums"><span>62% funded</span><span>41 supporters</span></div>
+              </div>
+              <div class="d-tabs"><span class="is-on">Latest chip-ins</span><span>Top notes</span></div>
+              <div class="d-rows">
+                <div class="d-row"><span class="d-av" style="background:#e3f0c8">JL</span><div><b>Joana Lopes</b><small>For the Creole model</small></div><span class="num">$25</span><span class="d-chip">Paid</span></div>
+                <div class="d-row"><span class="d-av" style="background:#e6e9ef">KM</span><div><b>Kwame Mensah</b><small>tinyalign saved my thesis</small></div><span class="num">$100</span><span class="d-chip">Paid</span></div>
+                <div class="d-row"><span class="d-av" style="background:#f3e9d8">LT</span><div><b>Luís Tavares</b><small>From a Mindelo developer</small></div><span class="num">$25</span><span class="d-chip">Paid</span></div>
+                <div class="d-row"><span class="d-av" style="background:#eceae4">A</span><div><b>Anonymous</b><small>No note</small></div><span class="num">$5</span><span class="d-chip">Paid</span></div>
+                <div class="d-row"><span class="d-av" style="background:#e3f0c8">SB</span><div><b>Sofia Brito</b><small>Train the large one</small></div><span class="num">$50</span><span class="d-chip">Paid</span></div>
+                <div class="d-row"><span class="d-av" style="background:#e6e9ef">HW</span><div><b>Hendrik Wolters</b><small>Thanks for the dataset</small></div><span class="num">$25</span><span class="d-chip">Paid</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ly-piece ly-piece--note d-card" aria-hidden="true" data-ly-steps="700">
+          <div class="d-card__row"><h5>Your chip-in, $25</h5><span class="d-chip" data-step data-step-at="4">Paid</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span><b>$25</b> covers 1.3% of the card</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span>Paid by card on Stripe Checkout</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span>Goal now at <b>63%</b></span></div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="work" aria-labelledby="work-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 id="work-h" class="span-5">Rafael's projects on GitHub and Hugging Face</h2>
+        <div class="span-6 start-7 stack-4">
+          <p>Code, models, data and demos in one list, pulled from his linked accounts. The open model card shows the word error rate for each island.</p>
+          <a class="link" href="#papers">Read the papers</a>
+        </div>
+      </div>
+      <div class="ui app fill" role="img" aria-label="Rafael's nine projects from GitHub, Hugging Face and arXiv, with the model card of whisper-small-kea open: 3,180 downloads last month and its word error rate on six islands">
+        <div class="app__pane app__pane--list">
+          <div class="pj" aria-hidden="true">
+            <div class="pj__bar"><b>Projects</b><span>9 linked</span></div>
+            <div class="pj__tabs"><span class="is-on">All 9</span><span>GitHub 4</span><span>Hugging Face 3</span><span>Papers 2</span></div>
+            <div class="pj__row is-on"><img src="assets/icons/hugging-face.svg" alt=""><div><b>whisper-small-kea</b><small>Model · speech recognition</small></div><span class="num">3,180 ↓</span></div>
+            <div class="pj__row"><img src="assets/icons/github.svg" alt=""><div><b>rquintero/kriolu-asr</b><small>Python · training and eval scripts</small></div><span class="num">412 ★</span></div>
+            <div class="pj__row"><img src="assets/icons/github.svg" alt=""><div><b>rquintero/colab-checkpointer</b><small>Python · resumes runs after a session ends</small></div><span class="num">1,036 ★</span></div>
+            <div class="pj__row"><img src="assets/icons/hugging-face.svg" alt=""><div><b>kea-read-speech</b><small>Dataset · 31 hours, CC BY 4.0</small></div><span class="num">644 ↓</span></div>
+            <div class="pj__row"><img src="assets/icons/github.svg" alt=""><div><b>rquintero/tinyalign</b><small>Python · forced alignment</small></div><span class="num">168 ★</span></div>
+            <div class="pj__row"><img src="assets/icons/hugging-face.svg" alt=""><div><b>kriolu-transcribe</b><small>Space · try the model in the browser</small></div><span class="num">57 ♥</span></div>
+            <div class="pj__row"><img src="assets/icons/arxiv.svg" alt=""><div><b>Forced alignment for Kabuverdianu</b><small>Paper · arXiv preprint</small></div><span class="num">2026</span></div>
+            <div class="pj__row"><img src="assets/icons/github.svg" alt=""><div><b>rquintero/kea-text-norm</b><small>Python · number and date reading</small></div><span class="num">39 ★</span></div>
+            <div class="pj__row"><img src="assets/icons/arxiv.svg" alt=""><div><b>Read speech from nine islands</b><small>Paper · dataset card</small></div><span class="num">2025</span></div>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open">
+          <div class="pj mc" aria-hidden="true">
+            <div class="mc__crumb"><img src="assets/icons/hugging-face.svg" alt="">Hugging Face <span>/</span> rquintero <span>/</span> <b>whisper-small-kea</b></div>
+            <h4>whisper-small-kea</h4>
+            <div class="mc__tags"><span>Automatic speech recognition</span><span>Kabuverdianu</span><span>PyTorch</span><span>Apache 2.0</span></div>
+            <div class="mc__stats"><span><b>3,180</b>downloads last month</span><span><b>244M</b>parameters</span><span><b>31 h</b>of training audio</span></div>
+            <p>Fine-tuned from whisper-small on read speech from six islands, in 9 Colab sessions of up to four hours each.</p>
+            <table>
+              <thead><tr><th>Test set</th><th>Error rate</th><th>Word error rate</th></tr></thead>
+              <tbody>
+                <tr><td>Santiago</td><td><span class="d-bar" style="--v: 37%"><i></i></span></td><td>18.4%</td></tr>
+                <tr><td>São Vicente</td><td><span class="d-bar" style="--v: 44%"><i></i></span></td><td>21.9%</td></tr>
+                <tr><td>Sal</td><td><span class="d-bar" style="--v: 44%"><i></i></span></td><td>22.1%</td></tr>
+                <tr><td>Fogo</td><td><span class="d-bar" style="--v: 49%"><i></i></span></td><td>24.6%</td></tr>
+                <tr><td>Boa Vista</td><td><span class="d-bar" style="--v: 52%"><i></i></span></td><td>25.8%</td></tr>
+                <tr><td>Santo Antão</td><td><span class="d-bar" style="--v: 55%"><i></i></span></td><td>27.3%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="statement" data-moment="letters-assemble" aria-labelledby="statement-h">
+    <div class="wrap">
+      <h2 id="statement-h" class="mo-la__type">From 16 GB to 32 GB</h2>
+      <p class="mo-la__sub">What changes for Rafael's training runs once the card is on his desk.</p>
+      <ul class="rows rows--spec compare">
+        <li><span class="rows__name">Free Colab T4, today</span><span class="rows__value">16&nbsp;GB, stops after a few hours</span></li>
+        <li><span class="rows__name">RTX 5090, funded</span><span class="rows__value">32&nbsp;GB, runs as long as the job</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="plan" aria-labelledby="plan-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-5">
+          <h2 id="plan-h">Rafael's training plan for the RTX 5090</h2>
+          <p class="t-lead">Three jobs that do not fit on a free T4 today, queued on one card at Rafael's desk.</p>
+          <ul class="rows">
+            <li><span class="rows__name">Fine-tune whisper-large-v3</span><p>On all 31 hours of read speech, without the four-hour cut.</p></li>
+            <li><span class="rows__name">Score six islands every night</span><p>Word error rates logged to Weights &amp; Biases after each run.</p></li>
+            <li><span class="rows__name">Keep the demo running</span><p>The Hugging Face Space serves the newest model.</p></li>
+          </ul>
+        </div>
+        <div class="frame frame--split frame--lit span-6 start-7" style="--ratio: 92%">
+          <div class="dg" data-diagram><script type="application/json">{"layout":"lanes","curve":"curve","alt":"The RTX 5090 runs Rafael's training queue: a whisper-large-v3 fine-tune, nightly scores for six islands and the demo Space, with results published to Hugging Face.","input":{"label":"GPU","icon":"ui:microchip","meta":"32 GB"},"core":{"label":"Queue","icon":"pytorch"},"lanes":[{"label":"Fine-tune","icon":"ui:audio-lines","meta":"31 h","done":true},{"label":"Scores","icon":"wandb","meta":"6 islands","done":true},{"label":"Demo","icon":"hugging-face","meta":"Space","done":true}],"output":{"label":"Hub","icon":"hugging-face","done":true}}</script></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="chip-in" aria-labelledby="chip-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-5">
+          <h2 id="chip-h">Chip in for Rafael's card</h2>
+          <p class="t-lead">Pick an amount, add your name and a note, then pay by card on Stripe. Rafael sees your note on his dashboard.</p>
+          <div class="frame frame--lit goal-frame" role="img" aria-label="The goal: a GeForce RTX 5090 with 32 GB at $1,999 today, $1,243 raised and $756 still needed">
+            <div class="d-card goal-card" aria-hidden="true">
+              <div class="goal-card__head"><span class="ic-tile ic-tile--40 ic-tile--wide"><img class="ic ic-40 ic-wide" src="assets/icons/nvidia.svg" alt=""></span><div><b>GeForce RTX 5090</b><small>32 GB, price checked today</small></div><span class="goal-card__price">$1,999</span></div>
+              <div class="d-bar" style="--v: 62%"><i></i></div>
+              <div class="d-goal__nums"><span><b>$1,243</b> raised</span><span>$756 to go</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="card span-6 start-7">
+          <!-- stand-in: the live page posts to /rquintero/checkout, which opens Stripe Checkout -->
+          <form class="form" action="mailto:chip-in@buymeagpu.example" method="post" enctype="text/plain" data-endpoint="" novalidate>
+            <fieldset class="amounts">
+              <legend>Amount</legend>
+              <div class="amounts__row">
+                <label><input type="radio" name="amount" value="5">$5</label>
+                <label><input type="radio" name="amount" value="25" checked>$25</label>
+                <label><input type="radio" name="amount" value="100">$100</label>
+                <label><input type="radio" name="amount" value="other">Other</label>
+              </div>
+            </fieldset>
+            <p class="covers" data-covers aria-live="polite"><span class="t-mono">$25</span> covers 1.3% of the card.</p>
+            <div class="field field--full"><label for="f-other">Your own amount, in dollars</label>
+              <input id="f-other" name="other" type="text" inputmode="decimal" autocomplete="off" aria-describedby="f-other-err">
+              <p class="field__error" id="f-other-err" hidden>Write an amount of at least $1, like 40.</p></div>
+            <div class="field field--full"><label for="f-name">Your name</label>
+              <input id="f-name" name="name" type="text" autocomplete="name" aria-describedby="f-name-err">
+              <p class="field__error" id="f-name-err" hidden>Write the name Rafael should see.</p></div>
+            <div class="field field--full"><label for="f-note">A note for Rafael</label>
+              <textarea id="f-note" name="note" autocomplete="off" maxlength="140" rows="3" aria-describedby="f-note-err"></textarea>
+              <p class="field__error" id="f-note-err" hidden>Keep the note under 140 characters.</p></div>
+            <div class="btn-row"><button class="btn btn--primary" type="submit">Chip in for the GPU</button></div>
+            <p class="form__status" role="status" data-form-status></p>
+            <p class="t-small">The money goes to Rafael's Stripe account. Buy me a GPU never holds it.</p>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="papers" aria-labelledby="papers-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-5">
+          <h2 id="papers-h">Rafael's papers and accounts</h2>
+          <ul class="rows papers">
+            <li><span class="rows__name"><img src="assets/icons/arxiv.svg" alt="arXiv" width="16" height="20">Forced alignment for Kabuverdianu</span><span class="rows__value muted">2026</span><p>Preprint on aligning 31 hours of read speech.</p></li>
+            <li><span class="rows__name"><img src="assets/icons/arxiv.svg" alt="arXiv" width="16" height="20">Read speech from nine islands</span><span class="rows__value muted">2025</span><p>The dataset card behind kea-read-speech.</p></li>
+            <li><span class="rows__name"><img src="assets/icons/googlecolab.svg" alt="Google Colab" width="24" height="18">Resume a Whisper run</span><span class="rows__value muted">Notebook</span><p>The checkpoint trick behind colab-checkpointer.</p></li>
+          </ul>
+          <div class="ic-chip-row" aria-label="Linked accounts">
+            <span class="ic-chip"><img class="ic ic-20" src="assets/icons/googlescholar.svg" alt="">Google Scholar</span>
+            <span class="ic-chip"><img class="ic ic-20" src="assets/icons/orcid.svg" alt="">ORCID</span>
+            <span class="ic-chip"><img class="ic ic-20 ic-wide" src="assets/icons/kaggle.svg" alt="">Kaggle</span>
+            <span class="ic-chip"><img class="ic ic-20" src="assets/icons/linkedin.svg" alt="">LinkedIn</span>
+          </div>
+        </div>
+        <div class="frame frame--split frame--lit span-6 start-7">
+          <div class="ui wb" role="img" aria-label="A Weights and Biases report: word error rate per island falling over nine training runs, from about 41% to between 18% and 27%">
+            <div class="wb__bar" aria-hidden="true"><img src="assets/icons/wandb.svg" alt=""><span>rquintero / kea-asr</span><b>Error rate per island, nine runs</b></div>
+            <div class="wb__legend" aria-hidden="true"><span style="--c:#3f6400">Santiago 18.4%</span><span style="--c:#76b900">São Vicente 21.9%</span><span style="--c:#1f6feb">Sal 22.1%</span><span style="--c:#d97706">Fogo 24.6%</span><span style="--c:#0e7490">Boa Vista 25.8%</span><span style="--c:#b42318">Santo Antão 27.3%</span></div>
+            <svg class="wb__chart" viewBox="0 0 520 300" aria-hidden="true">
+              <g class="wb__grid"><line x1="40" y1="20" x2="510" y2="20"/><line x1="40" y1="90" x2="510" y2="90"/><line x1="40" y1="160" x2="510" y2="160"/><line x1="40" y1="230" x2="510" y2="230"/></g>
+              <g class="wb__axis"><text x="32" y="24">50%</text><text x="32" y="94">35%</text><text x="32" y="164">20%</text><text x="32" y="234">5%</text><text x="40" y="262" text-anchor="start">Run 1</text><text x="510" y="262" text-anchor="end">Run 9</text></g>
+              <polyline style="--c:#3f6400" points="40,62 99,92 158,118 216,134 275,148 334,155 392,160 451,164 510,167"/>
+              <polyline style="--c:#76b900" points="40,58 99,84 158,104 216,122 275,134 334,141 392,147 451,149 510,151"/>
+              <polyline style="--c:#1f6feb" points="40,55 99,80 158,99 216,116 275,129 334,137 392,142 451,146 510,150"/>
+              <polyline style="--c:#d97706" points="40,52 99,74 158,92 216,108 275,118 334,126 392,131 451,136 510,138"/>
+              <polyline style="--c:#0e7490" points="40,49 99,70 158,86 216,101 275,112 334,120 392,125 451,129 510,132"/>
+              <polyline style="--c:#b42318" points="40,46 99,66 158,80 216,93 275,103 334,111 392,116 451,119 510,121"/>
+            </svg>
+            
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">The RTX 5090 is $756 away</h2>
+        <p>Every chip-in goes straight to Rafael's Stripe account.</p>
+      </div>
+      <a class="btn btn--primary btn--xl" href="#chip-in">Chip in for the GPU</a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><img src="favicon.svg" alt="" width="28" height="28">Buy me a GPU</a>
+          <p class="footer__lede">Pick a graphics card as your goal and let the people who use your work chip in.</p>
+        </div>
+        <div class="span-2 start-7 footer__col"><h3>This page</h3><ul><li><a href="#work">Projects</a></li><li><a href="#plan">Plan</a></li><li><a href="#papers">Papers</a></li></ul></div>
+        <div class="span-3 start-10 footer__col"><h3>Buy me a GPU</h3><ul><li><a href="https://buymeagpu.com/start">Start your own GPU goal</a></li><li><a href="https://buymeagpu.com/catalog">See the GPU catalog</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Buy me a GPU</span>
+        <span>Product names and logos are trademarks of their owners</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="#chip-in">Chip in for the GPU</a>
+</nav>
+
+<script>
+  // what the chosen amount covers of the card ($1,999), as the app's coversLabel() words it
+  (() => {
+    const form = document.querySelector('#chip-in form'), out = form?.querySelector('[data-covers]');
+    if (!form || !out) return;
+    const price = 1999;
+    const say = () => {
+      const pick = form.querySelector('input[name="amount"]:checked')?.value;
+      const n = pick === 'other' ? parseFloat(form.querySelector('#f-other').value) : +pick;
+      if (!(n > 0)) { out.textContent = 'Write an amount to see what it covers.'; return; }
+      const pct = n >= price ? null : Math.max(0.1, Math.round(n / price * 1000) / 10);
+      const amt = '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toFixed(2));
+      out.innerHTML = pct === null ? `<span class="t-mono">${amt}</span> covers the whole card.` : `<span class="t-mono">${amt}</span> covers ${pct}% of the card.`;
+    };
+    form.addEventListener('input', say);
+  })();
+</script>
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
+</body>
+</html>
