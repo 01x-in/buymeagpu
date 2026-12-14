@@ -206,6 +206,36 @@ describe("number lists", () => {
     expect(status()).toBe("Not saved: fix the field marked in red to save and publish.");
   });
 
+  it("saves a correction made while Publish's save was pending before it publishes", async () => {
+    render(<ProfileEditor {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Blend" }));
+    const values = screen.getAllByLabelText("Values")[0];
+    if (!(values instanceof HTMLInputElement)) throw new Error("no Values field");
+
+    type("Role", "Sorcerer");
+    fireEvent.click(screen.getByRole("button", { name: "Publish changes" }));
+    await settle();
+    expect(intents()).toEqual(["save"]);
+
+    // While that save is out, the list goes invalid and is corrected: valid again, but newer than the save.
+    fireEvent.change(values, { target: { value: "1, 2, nope" } });
+    await settle();
+    fireEvent.change(values, { target: { value: "1, 2, 3" } });
+    await settle();
+
+    await act(async () => sent[0]?.answer(200, { version: 5 }));
+    await settle();
+    // Publish saves the correction first, with the version the first save returned, and only then publishes.
+    expect(intents()).toEqual(["save", "save"]);
+    expect(sent[1]?.body.version).toBe(5);
+    expect(JSON.stringify(sent[1]?.body)).toContain('{"label":"Blend","values":[1,2,3]}');
+
+    await act(async () => sent[1]?.answer(200, { version: 6 }));
+    await settle();
+    expect(intents()).toEqual(["save", "save", "publish"]);
+    expect(sent[2]?.body).toEqual({ intent: "publish", version: 6 });
+  });
+
   it("lets Publish back on when the field with the word goes away", async () => {
     render(<ProfileEditor {...base} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Blend" }));

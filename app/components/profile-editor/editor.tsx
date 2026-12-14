@@ -239,10 +239,14 @@ export function ProfileEditor({ identity: initialIdentity, page, supporters, api
 
   async function publish(): Promise<void> {
     setShowAll(true);
-    if (invalidNow.current.size > 0) return;
-    if (!(await saveDraft())) return;
-    // A field may have turned invalid while the save was out: the draft just saved isn't what the screen shows.
-    if (invalidNow.current.size > 0) return;
+    // Publish copies the stored draft, so it goes only once the screen and the stored draft match: every field valid
+    // and nothing edited since the last save. An edit made while a save was out (an invalid list then corrected, say)
+    // leaves the draft dirty, so it is saved too; an invalid field stops here. No await between the last check and
+    // the publish request below, so nothing can slip in after it.
+    do {
+      if (invalidNow.current.size > 0) return;
+      if (!(await saveDraft())) return;
+    } while (draftDirty.current || invalidNow.current.size > 0);
     setMessage("Publishing");
     const { status, json } = await send(api, { intent: "publish", version: version.current });
     if (status === 200 && typeof json.version === "number") {
